@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.15.1",
+    "date": "2026-11-30",
+    "title": "Annullamenti: avviso al medico",
+    "items": [
+      "Quando un paziente annulla dal link, il medico riceve un'email (se ha l'indirizzo nella scheda) e vede l'avviso in agenda finché non preme «Visto»",
+      "Nell'elenco «Annullati dai pazienti»: stato dell'avviso al medico e pulsante WhatsApp per avvisarlo"
+    ]
+  },
+  {
     "version": "1.15.0",
     "date": "2026-11-30",
     "title": "Studi con indirizzi diversi",

@@ -283,6 +283,9 @@ model Appointment {
   cancelledByPatient Boolean           @default(false) @map("cancelled_by_patient")
   cancelReason       String?           @map("cancel_reason")
   cancelSeenAt       DateTime?         @map("cancel_seen_at")
+  /// avviso al medico dell'annullamento: email inviata / visto da lui in agenda
+  cancelDoctorEmailAt DateTime?        @map("cancel_doctor_email_at")
+  cancelDoctorSeenAt  DateTime?        @map("cancel_doctor_seen_at")
   notifications      Notification[]
   request            BookingRequest?   @relation("RequestAppointment")
   moveRequests       BookingRequest[]  @relation("MoveRequest")

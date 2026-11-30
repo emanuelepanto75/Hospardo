@@ -8,7 +8,7 @@ import { STATUS, doctorName } from '../lib/constants';
 import AppointmentModal from '../components/AppointmentModal';
 import DoctorSelect from '../components/DoctorSelect';
 import WhatsAppButton from '../components/WhatsAppButton';
-import { download, errorMessage } from '../lib/api';
+import { api, download, errorMessage } from '../lib/api';
 
 const PX_PER_MIN = 1.3;
 const SNAP = 15;
@@ -186,6 +186,7 @@ export default function Agenda() {
 
   return (
     <div className="page page-agenda">
+      {user.role === 'MEDICO' && <PatientCancellationsNotice />}
       {user.role === 'MEDICO' && user.dental && <DraftsNotice />}
       <div className="toolbar">
         <div className="toolbar-group">
@@ -379,6 +380,29 @@ function DraftsNotice() {
     <div className="notice drafts-notice">
       Hai <b>{data.drafts}</b> materiali dei trattamenti da confermare per lo scarico dal magazzino.{' '}
       <Link to="/magazzino?tab=daconfermare">Controlla e conferma</Link>
+    </div>
+  );
+}
+
+/** Per il medico: pazienti che hanno annullato dal link nel messaggio (restano finché non preme "Visto") */
+function PatientCancellationsNotice() {
+  const { data, reload } = useApi('/appointments/patient-cancellations');
+  if (!data?.length) return null;
+  const seen = () => api('/appointments/patient-cancellations/seen', { method: 'POST', body: { ids: data.map((a) => a.id) } }).then(reload).catch(() => {});
+  return (
+    <div className="alert cancel-notice">
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <b>{data.length === 1 ? 'Un paziente ha annullato' : `${data.length} pazienti hanno annullato`} l'appuntamento</b>
+        <button className="btn btn-sm" onClick={seen}>Visto</button>
+      </div>
+      <ul className="plain small">
+        {data.map((a) => (
+          <li key={a.id}>
+            <b>{DateTime.fromISO(a.start).toFormat("ccc d LLL 'alle' HH:mm")}</b> – {a.patient}{a.service ? ` · ${a.service}` : ''}{a.location ? ` · ${a.location}` : ''}
+            {a.reason && <span className="muted"> · motivo: {a.reason}</span>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

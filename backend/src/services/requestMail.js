@@ -140,4 +140,21 @@ function sendCancellationAlert(a, reason) {
   ]);
 }
 
-module.exports = { sendRequestReceived, sendStudioAlert, sendRequestRejected, sendCancellationAlert };
+/** Al medico: un suo paziente ha annullato (dal link nel messaggio) */
+function sendDoctorCancellation(a, reason) {
+  if (!a.doctor?.email) return null;
+  return safeSend(a.doctor.email, `Appuntamento annullato: ${a.patient.lastName} ${a.patient.firstName} – ${formatLocal(a.start)}`, [
+    `Buongiorno ${docName(a.doctor)},`,
+    'un suo paziente ha annullato l\'appuntamento. L\'orario ora è libero.',
+    '',
+    `Paziente: ${a.patient.lastName} ${a.patient.firstName}`,
+    `Appuntamento: ${formatLocal(a.start)} – ${a.service?.name || 'Appuntamento'}`,
+    a.location ? `Studio: ${locationLine(a.location)}` : null,
+    reason ? `Motivo indicato dal paziente: ${reason}` : null,
+    '',
+    'La segreteria è stata avvisata.',
+    config.clinic.name,
+  ]);
+}
+
+module.exports = { sendRequestReceived, sendStudioAlert, sendRequestRejected, sendCancellationAlert, sendDoctorCancellation };

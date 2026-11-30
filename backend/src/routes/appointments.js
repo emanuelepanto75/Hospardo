@@ -136,6 +136,26 @@ router.get('/reminders', ah(async (req, res) => {
   });
 }));
 
+/** Annullamenti dei pazienti non ancora visti dal medico (per l'avviso in agenda) */
+router.get('/patient-cancellations', ah(async (req, res) => {
+  if (req.user.role !== 'MEDICO' || !req.user.doctorId) return res.json([]);
+  const items = await prisma.appointment.findMany({
+    where: { doctorId: req.user.doctorId, cancelledByPatient: true, cancelDoctorSeenAt: null, start: { gte: new Date(Date.now() - 7 * 86400000) } },
+    include: { patient: { select: { firstName: true, lastName: true, phone: true } }, service: { select: { name: true } }, location: { select: { name: true } } },
+    orderBy: { start: 'asc' },
+  });
+  res.json(items.map((a) => ({ id: a.id, start: a.start, patient: `${a.patient.lastName} ${a.patient.firstName}`, phone: a.patient.phone, service: a.service?.name, location: a.location?.name, reason: a.cancelReason, cancelledAt: a.cancelledAt })));
+}));
+
+router.post('/patient-cancellations/seen', ah(async (req, res) => {
+  const ids = z.array(z.number().int()).parse(req.body?.ids || []);
+  const r = await prisma.appointment.updateMany({
+    where: { id: { in: ids }, doctorId: req.user.doctorId ?? -1, cancelledByPatient: true },
+    data: { cancelDoctorSeenAt: new Date() },
+  });
+  res.json({ updated: r.count });
+}));
+
 router.get('/:id', ah(async (req, res) => {
   const appt = await prisma.appointment.findUnique({
     where: { id: Number(req.params.id) },

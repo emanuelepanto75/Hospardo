@@ -10,6 +10,8 @@ const { ah, HttpError, notFound } = require('../lib/errors');
 const { requireRole } = require('../middleware/auth');
 const { DateTime, TZ } = require('../lib/time');
 const { resolveLocationId } = require('../lib/locations');
+const config = require('../lib/config');
+const { normalizePhone } = require('../lib/phone');
 const { getFreeSlots, assertFree, lockDoctor, isWithinWorkingHours } = require('../services/availability');
 const { durationFor } = require('../services/catalog');
 const { findOrCreatePatient } = require('../services/patients');
@@ -41,14 +43,25 @@ router.get('/cancellations', ah(async (req, res) => {
     where: { cancelledByPatient: true, OR: [{ cancelSeenAt: null }, { cancelledAt: { gte: since } }] },
     include: {
       patient: { select: { id: true, firstName: true, lastName: true, phone: true } },
-      doctor: { select: { id: true, title: true, firstName: true, lastName: true, color: true } },
+      doctor: { select: { id: true, title: true, firstName: true, lastName: true, color: true, phone: true, email: true } },
       service: { select: { name: true } },
+      location: { select: { name: true } },
     },
     orderBy: [{ cancelledAt: 'desc' }],
     take: 200,
   });
-  res.json(items);
+  res.json(items.map((a) => ({ ...a, doctorWhatsapp: doctorCancelWhatsapp(a) })));
 }));
+
+/** WhatsApp con un clic al medico: "il paziente X ha annullato" */
+function doctorCancelWhatsapp(a) {
+  const phone = normalizePhone(a.doctor.phone, config.whatsapp.defaultCountryCode);
+  if (!phone) return null;
+  const when = DateTime.fromJSDate(a.start).setZone(TZ).setLocale('it').toFormat("cccc d LLLL 'alle' HH:mm");
+  const docName = [a.doctor.title, a.doctor.firstName, a.doctor.lastName].filter(Boolean).join(' ');
+  const text = `Buongiorno ${docName}, la informiamo che ${a.patient.lastName} ${a.patient.firstName.charAt(0)}. ha annullato l'appuntamento di ${when}${a.location ? ` (${a.location.name})` : ''}. L'orario ora è libero.`;
+  return { phone: `+${phone}`, url: `https://wa.me/${phone}?text=${encodeURIComponent(text)}` };
+}
 
 router.post('/cancellations/:id/seen', ah(async (req, res) => {
   await prisma.appointment.updateMany({ where: { id: Number(req.params.id), cancelledByPatient: true, cancelSeenAt: null }, data: { cancelSeenAt: new Date() } });

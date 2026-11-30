@@ -10,7 +10,7 @@ const config = require('../lib/config');
 const { ah, HttpError, notFound } = require('../lib/errors');
 const { getFreeSlots } = require('../services/availability');
 const { notifyAppointment } = require('../services/notify');
-const { sendRequestReceived, sendStudioAlert, sendCancellationAlert } = require('../services/requestMail');
+const { sendRequestReceived, sendStudioAlert, sendCancellationAlert, sendDoctorCancellation } = require('../services/requestMail');
 const { effective } = require('../services/catalog');
 const { DateTime, TZ } = require('../lib/time');
 const { rateLimit } = require('../lib/rateLimit');
@@ -237,7 +237,8 @@ router.post('/appointment/:token/cancel', rateLimit({ max: 20, windowMs: 60 * 60
       include: { patient: true, doctor: true, service: true, location: true },
     });
   });
-  await Promise.all([notifyAppointment(updated, 'ANNULLAMENTO'), sendCancellationAlert(updated, reason)]);
+  const [, , doctorMail] = await Promise.all([notifyAppointment(updated, 'ANNULLAMENTO'), sendCancellationAlert(updated, reason), sendDoctorCancellation(updated, reason)]);
+  if (doctorMail === 'INVIATO' || doctorMail === 'SIMULATO') await prisma.appointment.update({ where: { id: updated.id }, data: { cancelDoctorEmailAt: new Date() } });
   res.json(await viewOf(updated));
 }));
 

@@ -6,6 +6,7 @@ import { DateTime, fmtDateTime, fmtTime } from '../lib/time';
 import { doctorName, groupByCategory } from '../lib/constants';
 import Modal from '../components/Modal';
 import WhatsAppButton from '../components/WhatsAppButton';
+import { waHref, waTarget } from '../lib/whatsapp';
 
 const TABS = [
   { key: 'NUOVA', label: 'In attesa' },
@@ -248,7 +249,7 @@ function Cancellations({ onChanged }) {
       </div>
       <div className="table-wrap">
         <table className="table">
-          <thead><tr><th>Annullato il</th><th>Appuntamento</th><th>Paziente</th><th>Motivo</th><th /></tr></thead>
+          <thead><tr><th>Annullato il</th><th>Appuntamento</th><th>Paziente</th><th>Motivo</th><th>Medico avvisato</th><th /></tr></thead>
           <tbody>
             {data.map((a) => (
               <tr key={a.id} className={a.cancelSeenAt ? 'inactive' : ''}>
@@ -256,6 +257,11 @@ function Cancellations({ onChanged }) {
                 <td><b>{DateTime.fromISO(a.start).toFormat("ccc d LLL 'alle' HH:mm")}</b><div className="small"><span className="dot" style={{ background: a.doctor.color }} /> {doctorName(a.doctor)} · {a.service?.name || 'Appuntamento'}</div></td>
                 <td>{a.patient.lastName} {a.patient.firstName}{a.patient.phone && <div className="small"><a href={`tel:${a.patient.phone.replace(/[^\d+]/g, '')}`}>{a.patient.phone}</a></div>}</td>
                 <td className="small">{a.cancelReason || <span className="muted">non indicato</span>}</td>
+                <td className="small">
+                  {a.cancelDoctorEmailAt ? <div>✉ email inviata</div> : <div className="muted">{a.doctor.email ? 'email non inviata' : 'nessuna email'}</div>}
+                  {a.cancelDoctorSeenAt && <div>✓ visto in agenda</div>}
+                  {a.doctorWhatsapp && <a className="btn btn-wa btn-sm" style={{ marginTop: 4 }} href={waHref(a.doctorWhatsapp.url)} target={waTarget(waHref(a.doctorWhatsapp.url))} rel="noopener noreferrer">WhatsApp al medico</a>}
+                </td>
                 <td className="right">{a.cancelSeenAt ? <span className="muted small">visto</span> : <button className="btn btn-sm" onClick={() => seen(a.id)}>Visto</button>}</td>
               </tr>
             ))}

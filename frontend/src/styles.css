@@ -442,3 +442,4 @@ div.doctor-add input { border-radius: 99px; padding: 5px 12px; font-size: .88rem
 .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px 12px; max-height: 260px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
 .hours-block select { width: auto; max-width: 170px; font-size: .85rem; padding: 4px 6px; }
 .appt-place { font-size: .72rem; opacity: .85; }
+.cancel-notice { margin-bottom: 10px; } .cancel-notice ul { margin-top: 6px; }
