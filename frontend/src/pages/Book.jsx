@@ -70,7 +70,7 @@ export default function Book() {
           {done.preferences && <p className="muted">Preferenza: {done.preferences}</p>}
           <p>
             <b>La prenotazione non è ancora confermata.</b> Lo studio controllerà la tua richiesta e ti invierà
-            la conferma via email{done.whatsapp ? ' e WhatsApp' : ''}. Ti abbiamo già mandato un'email di riepilogo.
+            la conferma {[done.hasEmail && 'via email', done.whatsapp && 'su WhatsApp', !done.hasEmail && !done.whatsapp && 'telefonandoti'].filter(Boolean).join(' e ')}.{done.hasEmail ? ' Ti abbiamo già mandato un\'email di riepilogo.' : ''}
           </p>
           <a className="btn" href={siteHome()}>Torna al sito</a>
         </div>
@@ -185,10 +185,11 @@ function BookingForm({ service, doctor, slot, onDone, onConflict }) {
     e.preventDefault();
     setBusy(true);
     setErr(null);
+    if (!f.email.trim() && !f.phone.trim()) { setErr('Inserisci almeno un recapito: email o telefono'); setBusy(false); return; }
     try {
       const body = { ...f, doctorId: doctor.id, serviceId: service.id, start: slot || undefined, preferences: slot ? undefined : f.preferences };
       const r = await api('/public/request', { method: 'POST', body });
-      onDone({ slot, preferences: slot ? null : f.preferences, whatsapp: f.whatsappOptIn, location: r?.location || null });
+      onDone({ slot, preferences: slot ? null : f.preferences, whatsapp: !!f.phone.trim() && f.whatsappOptIn, hasEmail: !!f.email.trim(), hasPhone: !!f.phone.trim(), location: r?.location || null });
     } catch (e2) {
       setErr(errorMessage(e2));
       if (e2.status === 409) onConflict();
@@ -206,13 +207,14 @@ function BookingForm({ service, doctor, slot, onDone, onConflict }) {
         <div className="grid2">
           <label>Nome *<input required autoComplete="given-name" value={f.firstName} onChange={set('firstName')} onBlur={() => setF((p) => ({ ...p, firstName: titleCase(p.firstName) }))} /></label>
           <label>Cognome *<input required autoComplete="family-name" value={f.lastName} onChange={set('lastName')} onBlur={() => setF((p) => ({ ...p, lastName: titleCase(p.lastName) }))} /></label>
-          <label>Email *<input required type="email" autoComplete="email" value={f.email} onChange={set('email')} /></label>
-          <label>Telefono *<input required type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
+          <label>Email<input type="email" autoComplete="email" value={f.email} onChange={set('email')} /></label>
+          <label>Telefono (cellulare)<input type="tel" autoComplete="tel" value={f.phone} onChange={set('phone')} /></label>
+          <p className="muted small contact-hint">* Indica almeno un recapito, email o telefono, per ricevere la conferma. Meglio entrambi.</p>
           <label>Codice fiscale<input maxLength={16} value={f.fiscalCode} onChange={set('fiscalCode')} style={{ textTransform: 'uppercase' }} /></label>
           <label>Data di nascita<input type="date" value={f.birthDate} onChange={set('birthDate')} /></label>
         </div>
         <label>Note per lo studio<textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Facoltative" /></label>
-        <label className="check"><input type="checkbox" checked={f.whatsappOptIn} onChange={set('whatsappOptIn')} /> Voglio ricevere conferma e promemoria anche su WhatsApp</label>
+        {f.phone.trim() && <label className="check"><input type="checkbox" checked={f.whatsappOptIn} onChange={set('whatsappOptIn')} /> Voglio ricevere conferma e promemoria anche su WhatsApp</label>}
         <label className="check"><input type="checkbox" required checked={f.privacyConsent} onChange={set('privacyConsent')} /> <span>Ho letto l'<a href="/privacy" target="_blank" rel="noreferrer">informativa privacy</a> e acconsento al trattamento dei miei dati, anche relativi alla salute, per la gestione della prenotazione *</span></label>
         {err && <div className="alert">{err}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>{busy ? 'Invio…' : 'Invia la richiesta'}</button>

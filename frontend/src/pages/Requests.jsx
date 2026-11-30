@@ -72,7 +72,9 @@ export default function Requests() {
                   <span className="muted small">ricevuta {fmtDateTime(r.createdAt)}</span>
                 </div>
                 <div className="small">
-                  <a href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>{r.phone}</a> · <a href={`mailto:${r.email}`}>{r.email}</a>
+                  {[r.phone && <a key="t" href={`tel:${r.phone.replace(/[^\d+]/g, '')}`}>{r.phone}</a>, r.email && <a key="m" href={`mailto:${r.email}`}>{r.email}</a>].filter(Boolean).reduce((acc, el, i) => (i ? [...acc, ' · ', el] : [el]), [])}
+                  {!r.email && <span className="muted"> · nessuna email: avvisa per telefono o WhatsApp</span>}
+                  {!r.phone && <span className="muted"> · nessun telefono</span>}
                   {!r.whatsappOptIn && <span className="muted"> · non vuole WhatsApp</span>}
                 </div>
                 <div><b>{r.service?.name || 'Appuntamento'}</b> con {doctorName(r.doctor)}</div>

@@ -126,14 +126,15 @@ const requestSchema = z.object({
   preferences: z.preprocess(emptyToUndef, z.string().trim().max(300).optional()),
   firstName: z.string().trim().min(1, 'Nome obbligatorio').max(80).transform(titleCase),
   lastName: z.string().trim().min(1, 'Cognome obbligatorio').max(80).transform(titleCase),
-  email: z.string().trim().email('Email non valida'),
-  phone: z.string().trim().min(6, 'Telefono obbligatorio').max(30),
+  // basta uno dei due recapiti: email oppure telefono
+  email: z.preprocess(emptyToUndef, z.string().trim().email('Email non valida').optional()),
+  phone: z.preprocess(emptyToUndef, z.string().trim().max(30).refine((v) => v.replace(/\D/g, '').length >= 6, 'Numero di telefono non valido').optional()),
   fiscalCode: z.preprocess(emptyToUndef, z.string().trim().toUpperCase().regex(/^[A-Z0-9]{16}$/, 'Codice fiscale non valido').optional()),
   birthDate: z.preprocess(emptyToUndef, z.coerce.date().optional()),
   notes: z.preprocess(emptyToUndef, z.string().trim().max(1000).optional()),
   whatsappOptIn: z.boolean().optional(),
   privacyConsent: z.literal(true, { errorMap: () => ({ message: 'Il consenso privacy è obbligatorio' }) }),
-});
+}).refine((d) => d.email || d.phone, { message: 'Inserisci almeno un recapito: email o telefono', path: ['email'] });
 
 /**
  * Richiesta di prenotazione dal sito: NON crea l'appuntamento.
@@ -163,8 +164,8 @@ router.post('/request', rateLimit({ max: 10, windowMs: 60 * 60 * 1000 }), ah(asy
       preferences: data.preferences ?? null,
       firstName: data.firstName,
       lastName: data.lastName,
-      email: data.email,
-      phone: data.phone,
+      email: data.email || '',
+      phone: data.phone || '',
       fiscalCode: data.fiscalCode ?? null,
       birthDate: data.birthDate ?? null,
       notes: data.notes ?? null,
