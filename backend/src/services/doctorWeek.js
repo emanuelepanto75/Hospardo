@@ -30,9 +30,11 @@ const euro = (cents) => (cents == null ? '' : (cents / 100).toLocaleString('it-I
 async function buildDoctorWeek(doctorId, date, period = 'week') {
   const doctor = await prisma.doctor.findUnique({
     where: { id: doctorId },
-    include: { workingHours: true, scheduleExceptions: true, services: { include: { service: true } } },
+    include: { workingHours: true, scheduleExceptions: true, services: { include: { service: true } }, locations: true },
   });
   if (!doctor) return null;
+  // medico che riceve in più studi: lo studio va indicato su ogni appuntamento
+  const multi = doctor.locations.length > 1;
 
   const isDay = period === 'day';
   const monday = isDay ? DateTime.fromISO(date, { zone: TZ }).startOf('day') : DateTime.fromISO(date, { zone: TZ }).startOf('week');
@@ -42,7 +44,7 @@ async function buildDoctorWeek(doctorId, date, period = 'week') {
   const [appointments, timeOff] = await Promise.all([
     prisma.appointment.findMany({
       where: { doctorId, start: { gte: from, lt: to }, status: { not: 'ANNULLATO' } },
-      include: { patient: true, service: true },
+      include: { patient: true, service: true, location: true },
       orderBy: { start: 'asc' },
     }),
     prisma.timeOff.findMany({ where: { doctorId, start: { lt: to }, end: { gt: from } } }),
@@ -78,7 +80,7 @@ async function buildDoctorWeek(doctorId, date, period = 'week') {
         status: a.status,
         statusLabel: STATUS_LABEL[a.status],
         online: a.source === 'ONLINE',
-        notes: a.notes || '',
+        notes: [multi && a.location ? `Studio: ${a.location.name}` : null, a.notes].filter(Boolean).join(' – '),
         priceCents: a.status === 'NON_PRESENTATO' ? null : servicePrice(a),
       })),
       ...free.map(([s, e]) => ({ type: 'free', start: s, end: e, time: hm(s), endTime: hm(e) })),

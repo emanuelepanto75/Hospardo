@@ -35,7 +35,7 @@ async function sendMail({ to, subject, text, html, attachments }) {
     console.log(`[email simulata] A: ${to}\nOggetto: ${subject}\n${text}${att}\n`);
     return { status: 'SIMULATO' };
   }
-  const info = await transporter.sendMail({ from: config.smtp.from, to, subject, text, html, attachments });
+  const info = await transporter.sendMail({ from: config.smtp.from, ...(config.smtp.replyTo ? { replyTo: config.smtp.replyTo } : {}), to, subject, text, html, attachments });
   return { status: 'INVIATO', providerId: info.messageId };
 }
 

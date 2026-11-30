@@ -36,16 +36,18 @@ async function appointmentsOf(doctorId, iso) {
   const { start, end } = dayBounds(iso);
   return prisma.appointment.findMany({
     where: { doctorId, status: { in: ACTIVE }, start: { gte: start, lt: end } },
-    include: { patient: { select: { firstName: true, lastName: true, phone: true } }, service: { select: { name: true } } },
+    include: { patient: { select: { firstName: true, lastName: true, phone: true } }, service: { select: { name: true } }, location: { select: { name: true, address: true, isMain: true } } },
     orderBy: { start: 'asc' },
   });
 }
 
 /** Testo WhatsApp: per riservatezza solo cognome e iniziale del nome */
 function whatsappText(doctor, iso, appts) {
-  const lines = appts.map((a) => `• ${hm(a.start)} ${a.patient.lastName} ${a.patient.firstName.charAt(0)}.${a.service ? ` – ${a.service.name}` : ''}`);
+  const multi = new Set(appts.map((a) => a.locationId)).size > 1;
+  const lines = appts.map((a) => `• ${hm(a.start)} ${a.patient.lastName} ${a.patient.firstName.charAt(0)}.${a.service ? ` – ${a.service.name}` : ''}${multi && a.location ? ` (${a.location.name})` : ''}`);
+  const place = !multi && appts[0]?.location && !appts[0].location.isMain ? ` – ${appts[0].location.name}${appts[0].location.address ? `, ${appts[0].location.address}` : ''}` : '';
   return [
-    `Buongiorno ${docName(doctor)}, le ricordiamo gli appuntamenti di ${dayLabel(iso)} presso ${config.clinic.name}:`,
+    `Buongiorno ${docName(doctor)}, le ricordiamo gli appuntamenti di ${dayLabel(iso)} presso ${config.clinic.name}${place}:`,
     ...lines,
     `Totale: ${appts.length}. In allegato il PDF con il dettaglio. Per variazioni contatti la segreteria.`,
   ].join('\n');
@@ -120,13 +122,13 @@ router.post('/:doctorId/email', ah(async (req, res) => {
   const title = `Appuntamenti di ${dayLabel(iso)}`;
   const text = [
     `Buongiorno ${docName(doctor)},`, '', `ecco gli appuntamenti di ${dayLabel(iso)} presso ${config.clinic.name}:`, '',
-    ...list.map((a) => `${hm(a.start)}-${hm(a.end)}  ${a.patient.lastName} ${a.patient.firstName}${a.service ? ` – ${a.service.name}` : ''}${a.notes ? ` (${a.notes})` : ''}`),
+    ...list.map((a) => `${hm(a.start)}-${hm(a.end)}  ${a.patient.lastName} ${a.patient.firstName}${a.service ? ` – ${a.service.name}` : ''}${a.location ? ` – ${a.location.name}` : ''}${a.notes ? ` (${a.notes})` : ''}`),
     '', `Totale: ${list.length}. In allegato il PDF con il dettaglio della giornata.`, 'Per variazioni contatti la segreteria.', '', config.clinic.name,
   ].join('\n');
   const html = `<p>Buongiorno ${esc(docName(doctor))},</p><p>ecco gli appuntamenti di <b>${esc(dayLabel(iso))}</b> presso ${esc(config.clinic.name)}:</p>
     <table cellpadding="6" style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px">
-    <tr style="background:#e0f2f7"><th align="left">Ora</th><th align="left">Paziente</th><th align="left">Prestazione</th><th align="left">Note</th></tr>
-    ${list.map((a) => `<tr style="border-bottom:1px solid #e5e7eb"><td><b>${hm(a.start)}</b>–${hm(a.end)}</td><td>${esc(a.patient.lastName)} ${esc(a.patient.firstName)}</td><td>${esc(a.service?.name || '')}</td><td>${esc(a.notes || '')}</td></tr>`).join('')}
+    <tr style="background:#e0f2f7"><th align="left">Ora</th><th align="left">Paziente</th><th align="left">Prestazione</th><th align="left">Studio</th><th align="left">Note</th></tr>
+    ${list.map((a) => `<tr style="border-bottom:1px solid #e5e7eb"><td><b>${hm(a.start)}</b>–${hm(a.end)}</td><td>${esc(a.patient.lastName)} ${esc(a.patient.firstName)}</td><td>${esc(a.service?.name || '')}</td><td>${esc(a.location ? `${a.location.name}${a.location.address ? `, ${a.location.address}` : ''}` : '')}</td><td>${esc(a.notes || '')}</td></tr>`).join('')}
     </table><p>Totale: <b>${list.length}</b>. In allegato il PDF con il dettaglio della giornata. Per variazioni contatti la segreteria.</p><p style="color:#6b7280">${esc(config.clinic.name)}</p>`;
   const base = { doctorId: doctor.id, date: dateOnly(iso), channel: 'EMAIL', recipient: doctor.email, count: list.length, sentById: req.user.id };
   try {

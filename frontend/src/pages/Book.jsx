@@ -66,6 +66,7 @@ export default function Book() {
           <h1>Richiesta inviata</h1>
           <p><b>{service.name}</b> con <b>{doctorName(doctor)}</b></p>
           <p className="big-date">{done.slot ? DateTime.fromISO(done.slot).toFormat("cccc d LLLL yyyy 'alle' HH:mm") : 'Nessun orario preciso'}</p>
+          {done.location?.address && <p>📍 <b>{done.location.name}</b> – {done.location.address}</p>}
           {done.preferences && <p className="muted">Preferenza: {done.preferences}</p>}
           <p>
             <b>La prenotazione non è ancora confermata.</b> Lo studio controllerà la tua richiesta e ti invierà
@@ -159,7 +160,7 @@ export default function Book() {
           {day && (
             <div className="slot-chips slots-public">
               {!slots && <span className="muted">Caricamento…</span>}
-              {slots?.map((s) => <button key={s} className={`chip ${slot === s ? 'chip-on' : ''}`} onClick={() => setSlot(s)}>{fmtTime(s)}</button>)}
+              {slots && <SlotGroups slots={slots} value={slot} onPick={setSlot} />}
             </div>
           )}
           </>)}
@@ -186,8 +187,8 @@ function BookingForm({ service, doctor, slot, onDone, onConflict }) {
     setErr(null);
     try {
       const body = { ...f, doctorId: doctor.id, serviceId: service.id, start: slot || undefined, preferences: slot ? undefined : f.preferences };
-      await api('/public/request', { method: 'POST', body });
-      onDone({ slot, preferences: slot ? null : f.preferences, whatsapp: f.whatsappOptIn });
+      const r = await api('/public/request', { method: 'POST', body });
+      onDone({ slot, preferences: slot ? null : f.preferences, whatsapp: f.whatsappOptIn, location: r?.location || null });
     } catch (e2) {
       setErr(errorMessage(e2));
       if (e2.status === 409) onConflict();
@@ -239,4 +240,27 @@ export function PublicShell({ info, children }) {
       <main className="public-inner">{children}</main>
     </div>
   );
+}
+
+/**
+ * Orari liberi: se il medico riceve in più studi, raggruppati per studio con l'indirizzo.
+ * slots: [{ start, location: { name, address } | null }]
+ */
+export function SlotGroups({ slots, value, onPick }) {
+  const groups = [];
+  for (const s of slots) {
+    const key = s.location?.id ?? 0;
+    let g = groups.find((x) => x.key === key);
+    if (!g) { g = { key, location: s.location, items: [] }; groups.push(g); }
+    g.items.push(s);
+  }
+  const multi = groups.length > 1 || (groups[0]?.location && groups[0].location.address);
+  return groups.map((g) => (
+    <div key={g.key} className="slot-group">
+      {multi && g.location && <div className="slot-place">📍 <b>{g.location.name}</b>{g.location.address ? ` – ${g.location.address}` : ''}</div>}
+      <div className="slot-chips">
+        {g.items.map((s) => <button type="button" key={s.start} className={`chip ${value === s.start ? 'chip-on' : ''}`} onClick={() => onPick(value === s.start ? null : s.start)}>{fmtTime(s.start)}</button>)}
+      </div>
+    </div>
+  ));
 }

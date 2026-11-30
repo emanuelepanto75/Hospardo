@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
 import { DateTime } from '../lib/time';
 import { STATUS } from '../lib/constants';
-import { PublicShell } from './Book';
+import { PublicShell, SlotGroups } from './Book';
 
 /**
  * Pagina aperta dal link nei messaggi: il paziente vede l'appuntamento e può annullarlo
@@ -17,7 +17,7 @@ export default function ManageAppointment() {
   const [done, setDone] = useState(null);
 
   useEffect(() => { api(`/public/appointment/${token}`).then(setA).catch((e) => setErr(errorMessage(e))); }, [token]);
-  const phone = a?.clinic?.phone;
+  const phone = a?.location?.phone || a?.clinic?.phone;
   const when = (iso) => DateTime.fromISO(iso).toFormat("cccc d LLLL yyyy 'alle' HH:mm");
 
   return (
@@ -31,7 +31,12 @@ export default function ManageAppointment() {
           <p className="big-date">{when(a.start)}</p>
           <p><b>{a.service || 'Visita'}</b> con {a.doctor}</p>
           <p className="muted">Paziente: {a.patient}</p>
-          {a.clinic?.address && <p className="muted">{a.clinic.address}</p>}
+          {a.location?.address && (
+            <p className="muted">📍 {a.location.name && a.location.name !== a.clinic?.name ? <><b>{a.location.name}</b> – </> : ''}{a.location.address}
+              {' '}<a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a.location.address)}`} target="_blank" rel="noreferrer">mappa</a>
+              {a.location.notes && <><br />{a.location.notes}</>}
+            </p>
+          )}
 
           {done && <div className="notice">{done}</div>}
           {a.pendingMove && (
@@ -119,11 +124,7 @@ function MoveForm({ token, onDone, onBack }) {
         ))}
       </div>
       {!slots ? <p className="muted small">Cerco gli orari liberi…</p> : slots.length === 0 ? <p className="muted small">Nessun orario libero in questo giorno.</p> : (
-        <div className="slot-list">
-          {slots.map((s) => (
-            <button type="button" key={s} className={`btn btn-sm ${start === s ? 'btn-primary' : ''}`} onClick={() => setStart(start === s ? null : s)}>{DateTime.fromISO(s).toFormat('HH:mm')}</button>
-          ))}
-        </div>
+        <SlotGroups slots={slots} value={start} onPick={setStart} />
       )}
       <label>Oppure scrivi quando preferisci<input value={preferences} maxLength={300} onChange={(e) => setPreferences(e.target.value)} placeholder="es. la settimana prossima, di pomeriggio" /></label>
       <label>Note (facoltative)<input value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} /></label>

@@ -5,6 +5,10 @@
 const config = require('../lib/config');
 const { formatLocal } = require('../lib/time');
 const { sendMail } = require('./mailer');
+const { locationLine } = require('../lib/locations');
+
+/** Riga dello studio, se nota (richieste con orario scelto) */
+const placeOf = (r) => (r.location ? `Studio: ${locationLine(r.location)}` : null);
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const docName = (d) => [d.title, d.firstName, d.lastName].filter(Boolean).join(' ');
@@ -41,6 +45,7 @@ function sendRequestReceived(r) {
       `${formatLocal(r.moveOf.start)} – ${svc(r)} con ${docName(r.doctor)}.`,
       '',
       `Nuovo orario richiesto: ${when(r)}`,
+      placeOf(r),
       'La contatteremo al più presto con la conferma via email e WhatsApp.',
       '',
       config.clinic.phone ? `Per informazioni: ${config.clinic.phone}` : null,
@@ -55,6 +60,7 @@ function sendRequestReceived(r) {
     `Prestazione: ${svc(r)}`,
     `Medico: ${docName(r.doctor)}`,
     `Data richiesta: ${when(r)}`,
+    placeOf(r),
     '',
     config.clinic.phone ? `Per informazioni: ${config.clinic.phone}` : null,
     config.clinic.name,
@@ -72,6 +78,7 @@ function sendStudioAlert(r) {
       `Telefono: ${r.phone}`,
       `Appuntamento attuale: ${formatLocal(r.moveOf.start)} – ${svc(r)} con ${docName(r.doctor)}`,
       `Nuovo orario richiesto: ${when(r)}`,
+      placeOf(r),
       r.notes ? `Note: ${r.notes}` : null,
       '',
       `Per confermare o rifiutare: ${config.frontendUrl}/richieste`,
@@ -86,6 +93,7 @@ function sendStudioAlert(r) {
     `Prestazione: ${svc(r)}`,
     `Medico: ${docName(r.doctor)}`,
     `Data richiesta: ${when(r)}`,
+    placeOf(r),
     r.notes ? `Note: ${r.notes}` : null,
     '',
     `Per confermarla o rifiutarla: ${config.frontendUrl}/richieste`,
@@ -125,6 +133,7 @@ function sendCancellationAlert(a, reason) {
     `Paziente: ${a.patient.lastName} ${a.patient.firstName}`,
     a.patient.phone ? `Telefono: ${a.patient.phone}` : null,
     `Appuntamento: ${formatLocal(a.start)} – ${a.service?.name || 'Appuntamento'} con ${docName(a.doctor)}`,
+    a.location ? `Studio: ${locationLine(a.location)}` : null,
     reason ? `Motivo: ${reason}` : 'Motivo: non indicato',
     '',
     `Elenco degli annullamenti: ${config.frontendUrl}/richieste?vista=annullati`,

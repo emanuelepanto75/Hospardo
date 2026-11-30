@@ -26,7 +26,7 @@ async function sendDueReminders(now = new Date()) {
   const { from, to } = win;
   const due = await prisma.appointment.findMany({
     where: { status: { in: ['PRENOTATO', 'CONFERMATO'] }, reminderSentAt: null, start: { gt: from, lte: to } },
-    include: { patient: true, doctor: true, service: true },
+    include: { patient: true, doctor: true, service: true, location: true },
     orderBy: { start: 'asc' },
   });
   let handled = 0;

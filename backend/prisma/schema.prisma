@@ -95,6 +95,7 @@ model Doctor {
   workingHours  WorkingHours[]
   timeOff       TimeOff[]
   scheduleExceptions ScheduleException[]
+  locations     DoctorLocation[]
   appointments  Appointment[]
   requests      BookingRequest[]
   dentalTreatments DentalTreatment[]
@@ -144,14 +145,52 @@ model DoctorService {
   @@map("doctor_services")
 }
 
+/// Studio (sede) in cui ricevono i medici: nome, indirizzo e recapiti finiscono nei messaggi ai pazienti
+model Location {
+  id        Int       @id @default(autoincrement())
+  name      String
+  address   String    @default("")
+  phone     String?
+  email     String?
+  /// indicazioni per arrivare (piano, citofono, parcheggio): mostrate al paziente
+  notes     String?
+  color     String    @default("#0e7490")
+  /// sede principale: usata quando la fascia oraria non indica uno studio
+  isMain    Boolean   @default(false) @map("is_main")
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  doctors      DoctorLocation[]
+  workingHours WorkingHours[]
+  exceptions   ScheduleException[]
+  appointments Appointment[]
+  requests     BookingRequest[]
+
+  @@map("locations")
+}
+
+/// Studi in cui riceve un medico
+model DoctorLocation {
+  doctorId   Int      @map("doctor_id")
+  doctor     Doctor   @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  locationId Int      @map("location_id")
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([doctorId, locationId])
+  @@map("doctor_locations")
+}
+
 /// Fascia oraria ricorrente settimanale. weekday: 1 = lunedì ... 7 = domenica (ISO)
 model WorkingHours {
-  id        Int    @id @default(autoincrement())
-  doctorId  Int    @map("doctor_id")
-  doctor    Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
-  weekday   Int
-  startTime String @map("start_time") // "HH:mm" ora locale dello studio
-  endTime   String @map("end_time")
+  id         Int       @id @default(autoincrement())
+  doctorId   Int       @map("doctor_id")
+  doctor     Doctor    @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+  weekday    Int
+  startTime  String    @map("start_time") // "HH:mm" ora locale dello studio
+  endTime    String    @map("end_time")
+  /// studio in cui il medico riceve in questa fascia (null = sede principale)
+  locationId Int?      @map("location_id")
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@index([doctorId, weekday])
   @@map("working_hours")
@@ -166,6 +205,8 @@ model ScheduleException {
   startTime String   @map("start_time") // "HH:mm" ora locale
   endTime   String   @map("end_time")
   note      String?
+  locationId Int?     @map("location_id")
+  location   Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
 
   @@index([doctorId, date])
   @@map("schedule_exceptions")
@@ -224,6 +265,9 @@ model Appointment {
   patient            Patient           @relation(fields: [patientId], references: [id])
   serviceId          Int?              @map("service_id")
   service            Service?          @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  /// studio dell'appuntamento: il suo indirizzo va nei messaggi al paziente
+  locationId         Int?              @map("location_id")
+  location           Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
   start              DateTime
   end                DateTime
   status             AppointmentStatus @default(PRENOTATO)
@@ -279,6 +323,8 @@ model BookingRequest {
   /// null solo per gli spostamenti di appuntamenti senza prestazione
   serviceId      Int?          @map("service_id")
   service        Service?      @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  locationId     Int?          @map("location_id")
+  location       Location?     @relation(fields: [locationId], references: [id], onDelete: SetNull)
   /// orario scelto dal paziente (facoltativo): resta "tenuto" finché la richiesta è NUOVA
   preferredStart DateTime?     @map("preferred_start")
   preferredEnd   DateTime?     @map("preferred_end")

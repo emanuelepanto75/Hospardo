@@ -2,6 +2,7 @@
  * API pubbliche per la prenotazione online da parte dei pazienti (nessun login).
  */
 const router = require('express').Router();
+const { resolveLocationId, locationInfo } = require('../lib/locations');
 const { titleCase } = require('../lib/names');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
@@ -68,6 +69,14 @@ async function loadBookable(doctorId, serviceId) {
   return { ...link, durationMin: effective(link).durationMin };
 }
 
+/** Slot con il nome e l'indirizzo dello studio (per i medici che ricevono in più studi) */
+async function withLocations(slots) {
+  const ids = [...new Set(slots.map((x) => x.locationId).filter(Boolean))];
+  const locs = ids.length ? await prisma.location.findMany({ where: { id: { in: ids } } }) : [];
+  const info = new Map(locs.map((l) => [l.id, { id: l.id, ...locationInfo(l) }]));
+  return slots.map((x) => ({ start: x.start, location: x.locationId ? info.get(x.locationId) || null : null }));
+}
+
 function bookingWindow() {
   const notBefore = new Date(Date.now() + config.onlineMinLeadMin * 60000);
   const lastDay = DateTime.now().setZone(TZ).plus({ days: config.onlineMaxDaysAhead }).toISODate();
@@ -84,7 +93,7 @@ router.get('/slots', ah(async (req, res) => {
   const { notBefore, lastDay } = bookingWindow();
   if (date > lastDay) return res.json([]);
   const slots = await getFreeSlots({ doctorId, date, durationMin, notBefore, holds: true });
-  res.json(slots.map((s) => s.start));
+  res.json(await withLocations(slots));
 }));
 
 /** Prossimi giorni con almeno uno slot libero (per evidenziare il calendario) */
@@ -148,6 +157,7 @@ router.post('/request', rateLimit({ max: 10, windowMs: 60 * 60 * 1000 }), ah(asy
     data: {
       doctorId: data.doctorId,
       serviceId: data.serviceId,
+      locationId: data.start ? await resolveLocationId(data.doctorId, data.start) : null,
       preferredStart: data.start ?? null,
       preferredEnd,
       preferences: data.preferences ?? null,
@@ -160,16 +170,16 @@ router.post('/request', rateLimit({ max: 10, windowMs: 60 * 60 * 1000 }), ah(asy
       notes: data.notes ?? null,
       whatsappOptIn: data.whatsappOptIn ?? true,
     },
-    include: { doctor: true, service: true },
+    include: { doctor: true, service: true, location: true },
   });
 
   await Promise.all([sendRequestReceived(request), sendStudioAlert(request)]);
-  res.status(201).json({ ok: true });
+  res.status(201).json({ ok: true, location: request.location ? locationInfo(request.location) : null });
 }));
 
 // ---- Gestione appuntamento tramite link ricevuto via email ----
 async function byToken(token) {
-  const appt = await prisma.appointment.findUnique({ where: { manageToken: token }, include: { patient: true, doctor: true, service: true } });
+  const appt = await prisma.appointment.findUnique({ where: { manageToken: token }, include: { patient: true, doctor: true, service: true, location: true } });
   if (!appt) throw notFound('Appuntamento');
   return appt;
 }
@@ -189,6 +199,7 @@ const publicView = (a, extra = {}) => {
     service: a.service?.name ?? null,
     doctor: [a.doctor.title, a.doctor.firstName, a.doctor.lastName].filter(Boolean).join(' '),
     patient: `${a.patient.firstName} ${a.patient.lastName}`,
+    location: locationInfo(a.location),
     canCancel: active && inTime,
     canMove: active && inTime && !extra.pendingMove,
     // troppo tardi per farlo online: il paziente deve telefonare
@@ -223,7 +234,7 @@ router.post('/appointment/:token/cancel', rateLimit({ max: 20, windowMs: 60 * 60
         status: 'ANNULLATO', cancelledAt: new Date(), cancelledByPatient: true, cancelReason: reason || null,
         notes: [appt.notes, `[Annullato dal paziente online${reason ? `: ${reason}` : ''}]`].filter(Boolean).join('\n'),
       },
-      include: { patient: true, doctor: true, service: true },
+      include: { patient: true, doctor: true, service: true, location: true },
     });
   });
   await Promise.all([notifyAppointment(updated, 'ANNULLAMENTO'), sendCancellationAlert(updated, reason)]);
@@ -239,7 +250,7 @@ router.get('/appointment/:token/slots', ah(async (req, res) => {
   if (date > lastDay) return res.json([]);
   const durationMin = Math.round((appt.end - appt.start) / 60000);
   const slots = await getFreeSlots({ doctorId: appt.doctorId, date, durationMin, notBefore, holds: true });
-  res.json(slots.map((s) => s.start));
+  res.json(await withLocations(slots));
 }));
 
 /** Richiesta di spostamento: l'appuntamento resta valido finché la segreteria non conferma il nuovo orario */
@@ -264,10 +275,12 @@ router.post('/appointment/:token/move', rateLimit({ max: 10, windowMs: 60 * 60 *
     preferredEnd = new Date(data.start.getTime() + durationMin * 60000);
   }
   const p = appt.patient;
+  const moveLocationId = data.start ? await resolveLocationId(appt.doctorId, data.start) : null;
   const request = await prisma.bookingRequest.create({
     data: {
       moveOfId: appt.id,
       doctorId: appt.doctorId,
+      locationId: moveLocationId,
       serviceId: appt.serviceId ?? null,
       preferredStart: data.start ?? null,
       preferredEnd,
@@ -281,7 +294,7 @@ router.post('/appointment/:token/move', rateLimit({ max: 10, windowMs: 60 * 60 *
       notes: data.notes ?? null,
       whatsappOptIn: p.whatsappOptIn,
     },
-    include: { doctor: true, service: true, moveOf: true },
+    include: { doctor: true, service: true, moveOf: { include: { location: true } }, location: true },
   });
   await Promise.all([sendRequestReceived(request), sendStudioAlert(request)]);
   res.status(201).json(await viewOf(appt));

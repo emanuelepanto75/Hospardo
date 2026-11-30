@@ -50,6 +50,8 @@ export default function AppointmentModal({ appointment, draft, doctors, services
   const [time, setTime] = useState(startDt.toFormat('HH:mm'));
   const [duration, setDuration] = useState(appointment ? Math.round((new Date(appointment.end) - new Date(appointment.start)) / 60000) : draft?.durationMin || 30);
   const [notes, setNotes] = useState(appointment?.notes || draft?.notes || '');
+  // studio: vuoto = automatico (dalla fascia oraria del medico)
+  const [locationId, setLocationId] = useState(appointment?.locationId ? String(appointment.locationId) : '');
   const [status, setStatus] = useState(appointment?.status || 'PRENOTATO');
   const [sendEmail, setSendEmail] = useState(true);
   const [slots, setSlots] = useState([]);
@@ -57,6 +59,7 @@ export default function AppointmentModal({ appointment, draft, doctors, services
   const [saving, setSaving] = useState(false);
 
   const doctor = doctors.find((d) => d.id === Number(doctorId));
+  const docLocs = (doctor?.locations || []).map((l) => l.location).filter((l) => l.active || l.id === Number(locationId));
   // Prestazioni del medico con la durata personalizzata; se il medico non ne ha, tutte quelle attive
   const doctorServices = useMemo(() => {
     const links = doctor?.services || [];
@@ -88,8 +91,8 @@ export default function AppointmentModal({ appointment, draft, doctors, services
     const end = DateTime.fromISO(`${date}T${time}`).plus({ minutes: Number(duration) }).toUTC().toISO();
     try {
       const saved = isNew
-        ? await api('/appointments', { method: 'POST', body: { doctorId: Number(doctorId), patientId: patient.id, serviceId: serviceId ? Number(serviceId) : null, start, end, notes: notes || null, sendEmail, force } })
-        : await api(`/appointments/${appointment.id}`, { method: 'PUT', body: { doctorId: Number(doctorId), serviceId: serviceId ? Number(serviceId) : null, start, end, notes: notes || null, status, force, ...extra } });
+        ? await api('/appointments', { method: 'POST', body: { doctorId: Number(doctorId), patientId: patient.id, serviceId: serviceId ? Number(serviceId) : null, start, end, notes: notes || null, sendEmail, force, locationId: locationId ? Number(locationId) : undefined } })
+        : await api(`/appointments/${appointment.id}`, { method: 'PUT', body: { doctorId: Number(doctorId), serviceId: serviceId ? Number(serviceId) : null, start, end, notes: notes || null, status, force, locationId: locationId ? Number(locationId) : undefined, ...extra } });
       // dopo il salvataggio si propone di avvisare il paziente su WhatsApp
       const moved = !isNew && (saved.doctorId !== appointment.doctorId || +new Date(saved.start) !== +new Date(appointment.start));
       onSaved(saved, isNew ? 'CONFERMA' : moved && !['ANNULLATO', 'NON_PRESENTATO', 'COMPLETATO'].includes(saved.status) ? 'SPOSTAMENTO' : null);
@@ -193,11 +196,26 @@ export default function AppointmentModal({ appointment, draft, doctors, services
               {slots.length === 0 && <span className="muted small">nessuno slot libero</span>}
               {slots.map((s) => {
                 const t = fmtTime(s.start);
-                return <button type="button" key={s.start} className={`chip ${t === time ? 'chip-on' : ''}`} onClick={() => setTime(t)}>{t}</button>;
+                const place = docLocs.length > 1 ? docLocs.find((l) => l.id === s.locationId) || docLocs.find((l) => l.isMain) : null;
+                return (
+                  <button type="button" key={s.start} className={`chip ${t === time ? 'chip-on' : ''}`} title={place ? place.name : undefined}
+                    style={place ? { borderColor: place.color } : undefined}
+                    onClick={() => { setTime(t); if (docLocs.length > 1) setLocationId(s.locationId ? String(s.locationId) : ''); }}>{t}</button>
+                );
               })}
             </div>
           </div>
         )}
+
+        {docLocs.length > 1 && (
+          <label>Studio
+            <select value={locationId} disabled={readOnly} onChange={(e) => setLocationId(e.target.value)}>
+              <option value="">Automatico (secondo l'orario del medico)</option>
+              {docLocs.map((l) => <option key={l.id} value={l.id}>{l.name}{l.address ? ` – ${l.address}` : ''}</option>)}
+            </select>
+          </label>
+        )}
+        {docLocs.length <= 1 && appointment?.location?.address && <div className="muted small">Studio: {appointment.location.name} – {appointment.location.address}</div>}
 
         {!isNew && !readOnly && (
           <label>Stato

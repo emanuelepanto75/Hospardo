@@ -9,6 +9,7 @@ const prisma = require('../lib/prisma');
 const { ah, HttpError, notFound } = require('../lib/errors');
 const { requireRole } = require('../middleware/auth');
 const { DateTime, TZ } = require('../lib/time');
+const { resolveLocationId } = require('../lib/locations');
 const { getFreeSlots, assertFree, lockDoctor, isWithinWorkingHours } = require('../services/availability');
 const { durationFor } = require('../services/catalog');
 const { findOrCreatePatient } = require('../services/patients');
@@ -21,6 +22,7 @@ const include = {
   doctor: { select: { id: true, title: true, firstName: true, lastName: true, color: true } },
   service: { select: { id: true, name: true, category: true } },
   appointment: { select: { id: true, start: true, status: true } },
+  location: { select: { id: true, name: true, address: true } },
   moveOf: { select: { id: true, start: true, end: true, status: true, serviceId: true, doctorId: true } },
 };
 
@@ -87,6 +89,7 @@ const confirmSchema = z.object({
   start: z.coerce.date(),
   end: z.coerce.date().optional(),
   notes: z.string().nullable().optional(),
+  locationId: z.number().int().nullable().optional(),
   force: z.boolean().optional(),
 });
 
@@ -120,6 +123,7 @@ router.post('/:id/confirm', ah(async (req, res) => {
         doctorId: data.doctorId,
         patientId: patient.id,
         serviceId: data.serviceId,
+        locationId: data.locationId ?? await resolveLocationId(data.doctorId, data.start, tx),
         start: data.start,
         end,
         status: 'CONFERMATO',
@@ -128,7 +132,7 @@ router.post('/:id/confirm', ah(async (req, res) => {
         manageToken: crypto.randomBytes(24).toString('base64url'),
         createdById: req.user.id,
       },
-      include: { patient: true, doctor: true, service: true },
+      include: { patient: true, doctor: true, service: true, location: true },
     });
     const updated = await tx.bookingRequest.updateMany({
       where: { id, status: 'NUOVA' },
@@ -172,13 +176,14 @@ async function confirmMove(req, res, request, data) {
       data: {
         doctorId: data.doctorId,
         serviceId: data.serviceId ?? original.serviceId,
+        locationId: data.locationId ?? await resolveLocationId(data.doctorId, data.start, tx),
         start: data.start,
         end,
         status: 'CONFERMATO',
         reminderSentAt: null,
         notes: [original.notes, `[Spostato su richiesta del paziente, era il ${was}]`, data.notes || null].filter(Boolean).join('\n'),
       },
-      include: { patient: true, doctor: true, service: true },
+      include: { patient: true, doctor: true, service: true, location: true },
     });
     const updated = await tx.bookingRequest.updateMany({
       where: { id: request.id, status: 'NUOVA' },

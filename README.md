@@ -23,6 +23,9 @@ prestazioni, orari di disponibilità, promemoria via email e **prenotazione onli
   - **eccezioni all'orario**: giorni o settimane con orari diversi da quelli abituali (sostituiscono l'orario del giorno)
   - medico non più in servizio: **eliminazione** (se senza storico) o **archiviazione**, con annullamento
     e avviso ai pazienti degli appuntamenti futuri
+- **Studi**: sedi con indirizzo, telefono e indicazioni; ogni medico riceve in uno o più studi e per ogni fascia
+  oraria si indica lo studio. L'appuntamento prende lo studio della fascia e il suo indirizzo va in email, WhatsApp,
+  pagina del paziente, prenotazione online, calendario e stampe
 - **Prestazioni**: categoria (es. Odontoiatria), durata, prezzo, medici abilitati, prenotabilità online
 - **Odontoiatria – cartella dentale** (solo medici con la spunta *Odontoiatra* e amministratori), attivata su richiesta per ogni paziente:
   odontogramma con numerazione FDI (permanenti e da latte), stato di ogni dente e delle 5 superfici

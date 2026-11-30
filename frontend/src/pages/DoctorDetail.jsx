@@ -33,7 +33,8 @@ export default function DoctorDetail() {
         onSaved={(d) => (isNew ? nav(`/medici/${d.id}`, { replace: true }) : reload())} />
       {!isNew && <>
         <DoctorServices key={`s${doctor.id}-${doctor.services.length}`} doctor={doctor} services={services || []} readOnly={!isAdmin} onSaved={reload} />
-        <HoursEditor key={`h${doctor.id}`} doctor={doctor} readOnly={!canManage} onSaved={reload} />
+        <DoctorLocations key={`l${doctor.id}-${doctor.locations?.length}`} doctor={doctor} readOnly={!(isAdmin || user.role === 'SEGRETERIA')} onSaved={reload} />
+        <HoursEditor key={`h${doctor.id}-${(doctor.locations || []).map((l) => l.locationId).join(',')}`} doctor={doctor} readOnly={!canManage} onSaved={reload} />
         <ExceptionsEditor doctor={doctor} readOnly={!canManage} onSaved={reload} />
         <TimeOffEditor doctorId={doctor.id} readOnly={!canManage} />
         {isAdmin && <DoctorStatus doctor={doctor} onChanged={reload} onDeleted={() => nav('/medici', { replace: true })} />}
@@ -91,13 +92,44 @@ function DoctorForm({ initial, readOnly, onSaved }) {
   );
 }
 
+/** Studi in cui riceve il medico (dalla pagina Studi si creano e si modificano gli indirizzi) */
+function DoctorLocations({ doctor, readOnly, onSaved }) {
+  const { data: all } = useApi('/locations');
+  const [ids, setIds] = useState(() => (doctor.locations || []).map((l) => l.locationId));
+  const [msg, setMsg] = useState(null);
+  const active = (all || []).filter((l) => l.active || ids.includes(l.id));
+  async function save() {
+    setMsg(null);
+    try { await api(`/doctors/${doctor.id}/locations`, { method: 'PUT', body: { locationIds: ids } }); setMsg({ ok: true, text: 'Studi salvati' }); onSaved(); } catch (e) { setMsg({ ok: false, text: errorMessage(e) }); }
+  }
+  return (
+    <div className="card form">
+      <h2>Studi in cui riceve</h2>
+      <p className="muted small" style={{ marginTop: -8 }}>Con più studi, negli orari qui sotto scegli lo studio di ogni fascia: l'appuntamento prende l'indirizzo di quello studio. Gli studi si creano nella pagina <a href="/studi">Studi</a>.</p>
+      {!all ? <p className="muted">Caricamento…</p> : (
+        <div className="row">
+          {active.map((l) => (
+            <label key={l.id} className="check">
+              <input type="checkbox" disabled={readOnly} checked={ids.includes(l.id)} onChange={() => setIds(ids.includes(l.id) ? ids.filter((x) => x !== l.id) : [...ids, l.id])} />
+              <span><b>{l.name}</b>{l.isMain && <span className="muted small"> (principale)</span>}<div className="muted small">{l.address || 'indirizzo da inserire'}</div></span>
+            </label>
+          ))}
+        </div>
+      )}
+      {msg && <div className={msg.ok ? 'notice' : 'alert'}>{msg.text}</div>}
+      {!readOnly && <div className="row-end"><button className="btn" disabled={!ids.length} onClick={save}>Salva studi</button></div>}
+    </div>
+  );
+}
+
 function HoursEditor({ doctor, readOnly, onSaved }) {
-  const [rows, setRows] = useState(() => doctor.workingHours.map(({ weekday, startTime, endTime }) => ({ weekday, startTime, endTime })));
+  const [rows, setRows] = useState(() => doctor.workingHours.map(({ weekday, startTime, endTime, locationId }) => ({ weekday, startTime, endTime, locationId: locationId ?? '' })));
+  const locs = (doctor.locations || []).map((l) => l.location);
   const [msg, setMsg] = useState(null);
 
   const add = (weekday) => {
     const last = rows.filter((r) => r.weekday === weekday).at(-1);
-    setRows([...rows, last ? { weekday, startTime: last.endTime < '14:00' ? '14:30' : last.endTime, endTime: '18:30' } : { weekday, startTime: '09:00', endTime: '13:00' }]);
+    setRows([...rows, last ? { weekday, startTime: last.endTime < '14:00' ? '14:30' : last.endTime, endTime: '18:30', locationId: last.locationId } : { weekday, startTime: '09:00', endTime: '13:00', locationId: '' }]);
   };
   const update = (idx, k, v) => setRows(rows.map((r, i) => (i === idx ? { ...r, [k]: v } : r)));
   const remove = (idx) => setRows(rows.filter((_, i) => i !== idx));
@@ -109,7 +141,7 @@ function HoursEditor({ doctor, readOnly, onSaved }) {
   async function save() {
     setMsg(null);
     try {
-      await api(`/doctors/${doctor.id}/hours`, { method: 'PUT', body: rows });
+      await api(`/doctors/${doctor.id}/hours`, { method: 'PUT', body: rows.map((r) => ({ ...r, locationId: r.locationId ? Number(r.locationId) : null })) });
       setMsg({ ok: true, text: 'Orari salvati' });
       onSaved();
     } catch (e) { setMsg({ ok: false, text: errorMessage(e) }); }
@@ -133,6 +165,12 @@ function HoursEditor({ doctor, readOnly, onSaved }) {
                     <input type="time" value={r.startTime} disabled={readOnly} onChange={(e) => update(idx, 'startTime', e.target.value)} />
                     <span>–</span>
                     <input type="time" value={r.endTime} disabled={readOnly} onChange={(e) => update(idx, 'endTime', e.target.value)} />
+                    {locs.length > 1 && (
+                      <select value={r.locationId} disabled={readOnly} onChange={(e) => update(idx, 'locationId', e.target.value)} title="Studio in cui riceve in questa fascia">
+                        <option value="">{locs.find((l) => l.isMain)?.name || 'sede principale'}</option>
+                        {locs.filter((l) => !l.isMain).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                      </select>
+                    )}
                     {!readOnly && <button className="icon-btn" onClick={() => remove(idx)} aria-label="Rimuovi fascia">×</button>}
                   </div>
                 ))}
@@ -161,7 +199,9 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
     const h = doctor.workingHours.filter((x) => x.weekday === wd).map(({ startTime, endTime }) => ({ startTime, endTime }));
     return h.length ? h : [{ startTime: '09:00', endTime: '13:00' }];
   };
-  const [f, setF] = useState(() => ({ from: today, to: today, days: [1, 2, 3, 4, 5, 6], blocks: weeklyFor(today), note: '' }));
+  const [f, setF] = useState(() => ({ from: today, to: today, days: [1, 2, 3, 4, 5, 6], blocks: weeklyFor(today), note: '', locationId: '' }));
+  const locs = (doctor.locations || []).map((l) => l.location);
+  const locName = (id) => locs.find((l) => l.id === id)?.name;
   const [msg, setMsg] = useState(null);
   const [saving, setSaving] = useState(false);
   const load = () => api(`/doctors/${doctor.id}/exceptions`).then(setItems);
@@ -182,7 +222,7 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
     let outside = 0;
     try {
       for (const d of dates) {
-        const r = await api(`/doctors/${doctor.id}/exceptions/${d}`, { method: 'PUT', body: { blocks: f.blocks, note: f.note || null } });
+        const r = await api(`/doctors/${doctor.id}/exceptions/${d}`, { method: 'PUT', body: { blocks: f.blocks, note: f.note || null, locationId: f.locationId ? Number(f.locationId) : null } });
         outside += r.outsideAppointments;
       }
       setMsg(outside
@@ -209,7 +249,7 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
               <tr key={d} className={d < today ? 'inactive' : ''}>
                 <td className="nowrap">{DateTime.fromISO(d).toFormat('cccc d LLLL yyyy')}</td>
                 <td>{rows.map((r) => `${r.startTime}–${r.endTime}`).join(', ')}</td>
-                <td className="muted small">{rows[0].note}</td>
+                <td className="muted small">{[locs.length > 1 && rows[0].locationId ? locName(rows[0].locationId) : null, rows[0].note].filter(Boolean).join(' · ')}</td>
                 <td className="right">{!readOnly && <button className="btn btn-ghost btn-sm" onClick={() => remove(d)}>Elimina</button>}</td>
               </tr>
             ))}
@@ -221,6 +261,14 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
           <div className="timeoff-form">
             <label>Dal<input type="date" required value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: f.to < e.target.value ? e.target.value : f.to, blocks: weeklyFor(e.target.value) })} /></label>
             <label>Al<input type="date" required value={f.to} min={f.from} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
+            {locs.length > 1 && (
+              <label>Studio
+                <select value={f.locationId} onChange={(e) => setF({ ...f, locationId: e.target.value })}>
+                  <option value="">{locs.find((l) => l.isMain)?.name || 'sede principale'}</option>
+                  {locs.filter((l) => !l.isMain).map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+                </select>
+              </label>
+            )}
             <label className="grow">Nota<input placeholder="es. orario ridotto, sostituzione collega" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></label>
           </div>
           {f.from !== f.to && (

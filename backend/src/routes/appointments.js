@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { z } = require('zod');
 const prisma = require('../lib/prisma');
 const { ah, HttpError, notFound } = require('../lib/errors');
+const { resolveLocationId } = require('../lib/locations');
 const { getFreeSlots, assertFree, lockDoctor, isWithinWorkingHours } = require('../services/availability');
 const { notifyAppointment, whatsappLink, log: logNotification } = require('../services/notify');
 const { DateTime, TZ, dayBounds } = require('../lib/time');
@@ -12,6 +13,7 @@ const include = {
   patient: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, fiscalCode: true, remindersOptIn: true, whatsappOptIn: true } },
   doctor: { select: { id: true, title: true, firstName: true, lastName: true, color: true } },
   service: { select: { id: true, name: true, durationMin: true, color: true } },
+  location: { select: { id: true, name: true, address: true, phone: true, notes: true, color: true, isMain: true } },
 };
 
 const STATUSES = ['PRENOTATO', 'CONFERMATO', 'IN_ATTESA', 'COMPLETATO', 'ANNULLATO', 'NON_PRESENTATO'];
@@ -26,6 +28,8 @@ const createSchema = z.object({
   notes: z.string().nullable().optional(),
   status: z.enum(STATUSES).optional(),
   sendEmail: z.boolean().optional(),
+  /// studio: se assente si ricava dalla fascia oraria del medico
+  locationId: z.number().int().nullable().optional(),
   /// consente di prenotare fuori orario / sovrapposto (es. urgenze)
   force: z.boolean().optional(),
 });
@@ -37,6 +41,7 @@ const updateSchema = z.object({
   end: z.coerce.date().optional(),
   notes: z.string().nullable().optional(),
   status: z.enum(STATUSES).optional(),
+  locationId: z.number().int().nullable().optional(),
   force: z.boolean().optional(),
 });
 
@@ -175,6 +180,7 @@ router.post('/', ah(async (req, res) => {
         doctorId: data.doctorId,
         patientId: data.patientId,
         serviceId: data.serviceId ?? null,
+        locationId: data.locationId ?? await resolveLocationId(data.doctorId, data.start, tx),
         start: data.start,
         end,
         notes: data.notes ?? null,
@@ -205,10 +211,14 @@ router.put('/:id', ah(async (req, res) => {
   if (!end) end = data.start ? new Date(start.getTime() + (current.end - current.start)) : current.end;
   if (end <= start) throw new HttpError(400, 'La fine deve essere successiva all\'inizio');
 
-  const moved = doctorId !== current.doctorId || +start !== +current.start || +end !== +current.end;
+  const timeChanged = doctorId !== current.doctorId || +start !== +current.start || +end !== +current.end;
+  // studio: quello indicato, altrimenti ricalcolato se cambiano medico o orario
+  const locationId = data.locationId !== undefined ? data.locationId
+    : timeChanged ? await resolveLocationId(doctorId, start) : current.locationId;
+  const moved = timeChanged || locationId !== current.locationId;
   const reactivated = ['ANNULLATO', 'NON_PRESENTATO'].includes(current.status) && data.status && !['ANNULLATO', 'NON_PRESENTATO'].includes(data.status);
 
-  if (moved && !data.force && !(await isWithinWorkingHours({ doctorId, start, end }))) {
+  if (timeChanged && !data.force && !(await isWithinWorkingHours({ doctorId, start, end }))) {
     throw new HttpError(422, 'L\'orario è fuori dalla disponibilità del medico', { canForce: true });
   }
 
@@ -223,6 +233,7 @@ router.put('/:id', ah(async (req, res) => {
         doctorId,
         start,
         end,
+        locationId,
         serviceId: data.serviceId === undefined ? undefined : data.serviceId,
         notes: data.notes === undefined ? undefined : data.notes,
         status: data.status,
@@ -244,7 +255,7 @@ router.put('/:id', ah(async (req, res) => {
 /** Registra che la segreteria ha aperto WhatsApp con il messaggio pronto (invio con un clic) */
 router.post('/:id/whatsapp', ah(async (req, res) => {
   const { kind } = z.object({ kind: z.enum(WA_KINDS) }).parse(req.body);
-  const appt = await prisma.appointment.findUnique({ where: { id: Number(req.params.id) }, include: { patient: true, doctor: true, service: true } });
+  const appt = await prisma.appointment.findUnique({ where: { id: Number(req.params.id) }, include: { patient: true, doctor: true, service: true, location: true } });
   if (!appt) throw notFound('Appuntamento');
   assertCanEdit(req.user, appt.doctorId);
   const link = whatsappLink(appt, kind);

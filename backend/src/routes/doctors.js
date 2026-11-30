@@ -5,6 +5,7 @@ const { ah, HttpError, notFound } = require('../lib/errors');
 const { requireRole, isAdmin } = require('../middleware/auth');
 const { hmToMin, DateTime, TZ, dayBounds, localToDate } = require('../lib/time');
 const { dateOnly } = require('../lib/schedule');
+const { mainLocationId } = require('../lib/locations');
 
 const doctorSchema = z.object({
   firstName: z.string().trim(),
@@ -25,6 +26,7 @@ const doctorSchema = z.object({
 const include = {
   services: { include: { service: true }, orderBy: { service: { name: 'asc' } } },
   workingHours: { orderBy: [{ weekday: 'asc' }, { startTime: 'asc' }] },
+  locations: { include: { location: true }, orderBy: { locationId: 'asc' } },
   // eccezioni recenti e future (per agenda e scheda medico): calcolate a ogni richiesta
   get scheduleExceptions() {
     return { where: { date: { gte: new Date(Date.now() - 120 * 86400000) } }, orderBy: [{ date: 'asc' }, { startTime: 'asc' }] };
@@ -86,8 +88,14 @@ router.get('/:id', ah(async (req, res) => {
 
 router.post('/', requireRole('ADMIN'), ah(async (req, res) => {
   const { serviceIds = [], ...data } = doctorSchema.parse(req.body);
+  const main = await mainLocationId();
   const doctor = await prisma.doctor.create({
-    data: { ...data, services: { create: serviceIds.map((serviceId) => ({ serviceId })) } },
+    data: {
+      ...data,
+      services: { create: serviceIds.map((serviceId) => ({ serviceId })) },
+      // un nuovo medico riceve nella sede principale (gli altri studi si aggiungono dalla sua scheda)
+      ...(main ? { locations: { create: [{ locationId: main }] } } : {}),
+    },
     include,
   });
   res.status(201).json(out(doctor));
@@ -189,9 +197,22 @@ router.delete('/:id', requireRole('ADMIN'), ah(async (req, res) => {
   res.json({ deletedAppointments: count });
 }));
 
+// ---- Studi in cui riceve il medico ----
+router.put('/:id/locations', requireRole('ADMIN', 'SEGRETERIA'), ah(async (req, res) => {
+  const doctorId = Number(req.params.id);
+  const { locationIds } = z.object({ locationIds: z.array(z.number().int()).min(1, 'Indica almeno uno studio') }).parse(req.body);
+  await prisma.$transaction([
+    prisma.doctorLocation.deleteMany({ where: { doctorId, locationId: { notIn: locationIds } } }),
+    prisma.doctorLocation.createMany({ data: locationIds.map((locationId) => ({ doctorId, locationId })), skipDuplicates: true }),
+    // le fasce in studi tolti tornano alla sede principale
+    prisma.workingHours.updateMany({ where: { doctorId, locationId: { notIn: locationIds } }, data: { locationId: null } }),
+  ]);
+  res.json({ ok: true });
+}));
+
 // ---- Orari settimanali ----
 const hm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Formato orario HH:mm');
-const hoursSchema = z.array(z.object({ weekday: z.number().int().min(1).max(7), startTime: hm, endTime: hm }));
+const hoursSchema = z.array(z.object({ weekday: z.number().int().min(1).max(7), startTime: hm, endTime: hm, locationId: z.number().int().nullable().optional() }));
 
 router.put('/:id/hours', ah(async (req, res) => {
   const doctorId = Number(req.params.id);
@@ -209,7 +230,7 @@ router.put('/:id/hours', ah(async (req, res) => {
   }
   await prisma.$transaction([
     prisma.workingHours.deleteMany({ where: { doctorId } }),
-    prisma.workingHours.createMany({ data: hours.map((h) => ({ ...h, doctorId })) }),
+    prisma.workingHours.createMany({ data: hours.map((h) => ({ ...h, locationId: h.locationId ?? null, doctorId })) }),
   ]);
   const saved = await prisma.workingHours.findMany({ where: { doctorId }, orderBy: [{ weekday: 'asc' }, { startTime: 'asc' }] });
   res.json(saved);
@@ -230,9 +251,10 @@ router.put('/:id/exceptions/:date', ah(async (req, res) => {
   const doctorId = Number(req.params.id);
   if (!canManageDoctor(req.user, doctorId)) throw new HttpError(403, 'Permessi insufficienti');
   const date = isoDay.parse(req.params.date);
-  const { blocks, note } = z.object({
+  const { blocks, note, locationId } = z.object({
     blocks: z.array(z.object({ startTime: hm, endTime: hm })).min(1, 'Indica almeno una fascia oraria').max(6),
     note: z.string().trim().max(200).nullable().optional(),
+    locationId: z.number().int().nullable().optional(),
   }).parse(req.body);
   const sorted = [...blocks].sort((a, b) => hmToMin(a.startTime) - hmToMin(b.startTime));
   for (const [i, b] of sorted.entries()) {
@@ -241,7 +263,7 @@ router.put('/:id/exceptions/:date', ah(async (req, res) => {
   }
   await prisma.$transaction([
     prisma.scheduleException.deleteMany({ where: { doctorId, date: dateOnly(date) } }),
-    prisma.scheduleException.createMany({ data: sorted.map((b) => ({ doctorId, date: dateOnly(date), ...b, note: note || null })) }),
+    prisma.scheduleException.createMany({ data: sorted.map((b) => ({ doctorId, date: dateOnly(date), ...b, note: note || null, locationId: locationId ?? null })) }),
   ]);
   // appuntamenti di quel giorno che restano fuori dal nuovo orario
   const { start, end } = dayBounds(date);

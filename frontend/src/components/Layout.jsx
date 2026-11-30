@@ -43,6 +43,7 @@ export default function Layout() {
     { to: '/pazienti', label: 'Pazienti', icon: '👤' },
     ...(user.plans ? [{ to: '/piani', label: 'Piani di cura', icon: '🦷' }, { to: '/magazzino', label: 'Magazzino', icon: '📦', badge: stockAlerts, warn: true }] : []),
     { to: '/medici', label: 'Medici e orari', icon: '🩺' },
+    { to: '/studi', label: 'Studi', icon: '🏥' },
     { to: '/prestazioni', label: 'Prestazioni', icon: '📋' },
     ...(isAdmin(user) ? [{ to: '/utenti', label: 'Utenti', icon: '🔑' }, { to: '/postazioni', label: 'Postazioni emergenza', icon: '🛟' }] : []),
   ];

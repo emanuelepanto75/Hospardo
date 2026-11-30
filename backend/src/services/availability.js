@@ -51,7 +51,7 @@ async function getFreeSlots({ doctorId, date, durationMin, notBefore, holds = fa
       const e = cursor.plus({ minutes: durationMin }).toJSDate();
       if (e > blockEnd) break;
       const free = !busy.some((b) => overlaps(s, e, b.start, b.end));
-      if (free && (!notBefore || s >= notBefore)) slots.push({ start: s, end: e });
+      if (free && (!notBefore || s >= notBefore)) slots.push({ start: s, end: e, locationId: block.locationId ?? null });
       cursor = cursor.plus({ minutes: step });
     }
   }

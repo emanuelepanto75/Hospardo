@@ -310,6 +310,7 @@ export default function Agenda() {
                         {a.source === 'ONLINE' && <span className="appt-tag" title="Prenotato online">web</span>}
                       </div>
                       {h >= 34 && <div className="appt-sub">{a.service?.name || 'Appuntamento'} · {st.label}</div>}
+                      {h >= 48 && a.location && (c.doctor.locations || []).length > 1 && <div className="appt-place">📍 {a.location.name}</div>}
                     </button>
                   );
                 })}

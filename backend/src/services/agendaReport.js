@@ -6,6 +6,7 @@ const ExcelJS = require('exceljs');
 const cron = require('node-cron');
 const prisma = require('../lib/prisma');
 const { hoursForDate, dateOnly } = require('../lib/schedule');
+const { locationLine } = require('../lib/locations');
 const config = require('../lib/config');
 const { DateTime, TZ, hmToMin, localToDate, dayBounds } = require('../lib/time');
 const { sendMail } = require('./mailer');
@@ -58,7 +59,7 @@ async function collect(days) {
     }),
     prisma.appointment.findMany({
       where: { start: { gte: from, lt: to } },
-      include: { patient: true, doctor: true, service: true },
+      include: { patient: true, doctor: true, service: true, location: true },
       orderBy: [{ start: 'asc' }],
     }),
     prisma.timeOff.findMany({ where: { start: { lt: to }, end: { gt: from } } }),
@@ -88,7 +89,8 @@ async function collect(days) {
   });
 
   const cancelled = appointments.filter((a) => !ACTIVE.includes(a.status));
-  return { days, perDay, doctors, appointments, cancelled };
+  const multiLocation = (await prisma.location.count({ where: { active: true } })) > 1;
+  return { days, perDay, doctors, appointments, cancelled, multiLocation };
 }
 
 function dayLabel(date, fmt = 'cccc d LLLL yyyy') {
@@ -166,7 +168,7 @@ async function buildXlsx(data) {
     styleHeader(h);
     if (!day.appts.length) s.addRow(['', '', '', 'Nessun appuntamento']).font = { italic: true, color: { argb: 'FF6B7280' } };
     for (const a of day.appts) {
-      const notes = [a.source === 'ONLINE' ? 'Prenotato online' : null, a.notes].filter(Boolean).join(' – ');
+      const notes = [data.multiLocation && a.location ? `Studio: ${a.location.name}` : null, a.source === 'ONLINE' ? 'Prenotato online' : null, a.notes].filter(Boolean).join(' – ');
       const r = s.addRow([hm(a.start), hm(a.end), docName(a.doctor), `${a.patient.lastName} ${a.patient.firstName}`, a.patient.phone || '', a.service?.name || '', STATUS_LABEL[a.status], notes]);
       r.eachCell({ includeEmpty: true }, (c) => { c.border = BORDER; c.alignment = { vertical: 'top', wrapText: true }; });
     }
@@ -232,7 +234,7 @@ function buildIcs(data) {
       `DTEND:${icsDate(a.end)}`,
       `SUMMARY:${icsEscape(`${a.patient.lastName} ${a.patient.firstName}${a.service ? ` – ${a.service.name}` : ''} (${a.doctor.lastName})`)}`,
       `DESCRIPTION:${icsEscape(desc)}`,
-      config.clinic.address ? `LOCATION:${icsEscape(config.clinic.address)}` : null,
+      locationLine(a.location) ? `LOCATION:${icsEscape(locationLine(a.location))}` : null,
       `CATEGORIES:${icsEscape(docName(a.doctor))}`,
       `STATUS:${status}`,
       'END:VEVENT',

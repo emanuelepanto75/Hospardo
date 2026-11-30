@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.15.0",
+    "date": "2026-11-30",
+    "title": "Studi con indirizzi diversi",
+    "items": [
+      "Nuova pagina Studi: sedi con nome, indirizzo, telefono e indicazioni per arrivare",
+      "Ogni medico può ricevere in più studi; in ogni fascia oraria (e nelle eccezioni) si sceglie lo studio",
+      "Ogni appuntamento ha il suo studio, scelto in automatico dall'orario o a mano",
+      "Email, WhatsApp, pagina del paziente, prenotazione online, calendario e stampe riportano l'indirizzo dello studio",
+      "Indirizzo per le risposte dei pazienti (MAIL_REPLY_TO)"
+    ]
+  },
+  {
     "version": "1.14.0",
     "date": "2026-11-26",
     "title": "Annullamenti e spostamenti dal link del paziente",

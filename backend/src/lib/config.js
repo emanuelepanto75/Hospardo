@@ -33,6 +33,8 @@ const config = {
     user: process.env.SMTP_USER || '',
     pass: process.env.SMTP_PASS || '',
     from: process.env.MAIL_FROM || 'Studio Medico <noreply@example.com>',
+    // indirizzo a cui arrivano le risposte dei pazienti (se diverso dal mittente)
+    replyTo: (process.env.MAIL_REPLY_TO || '').trim(),
   },
   /// Promemoria: "day_before" = il giorno prima all'ora REMINDER_TIME; "hours" = REMINDER_HOURS_BEFORE ore prima
   reminderMode: process.env.REMINDER_MODE === 'hours' ? 'hours' : 'day_before',

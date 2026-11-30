@@ -18,6 +18,7 @@ import Book from './pages/Book';
 import Plans from './pages/Plans';
 import Privacy from './pages/Privacy';
 import Releases from './pages/Releases';
+import Locations from './pages/Locations';
 import Stock from './pages/Stock';
 import StockItem from './pages/StockItem';
 import ManageAppointment from './pages/ManageAppointment';
@@ -40,6 +41,7 @@ function Private() {
         <Route path="/medici/:id" element={<DoctorDetail />} />
         <Route path="/prestazioni" element={<Services />} />
         <Route path="/novita" element={<Releases />} />
+        <Route path="/studi" element={<Locations />} />
         {user.plans && <Route path="/piani" element={<Plans />} />}
         {user.plans && <Route path="/magazzino" element={<Stock />} />}
         {user.plans && <Route path="/magazzino/articoli/:id" element={<StockItem />} />}

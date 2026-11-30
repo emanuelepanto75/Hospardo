@@ -35,7 +35,7 @@ async function buildSnapshotHtml(now = new Date()) {
   const [appointments, requests] = await Promise.all([
     prisma.appointment.findMany({
       where: { start: { gte: from, lt: to }, status: { not: 'ANNULLATO' } },
-      include: { patient: true, doctor: true, service: true },
+      include: { patient: true, doctor: true, service: true, location: true },
       orderBy: [{ start: 'asc' }],
     }),
     prisma.bookingRequest.findMany({
@@ -65,7 +65,7 @@ async function buildSnapshotHtml(now = new Date()) {
       ${items.map((a) => `<tr class="row"><td><b>${hm(a.start)}</b></td><td>${hm(a.end)}</td><td><b>${esc(a.patient.lastName)} ${esc(a.patient.firstName)}</b></td>`
         + `<td>${a.patient.phone ? `<a href="tel:${esc(a.patient.phone.replace(/[^\d+]/g, ''))}">${esc(a.patient.phone)}</a>` : ''}</td>`
         + `<td>${esc(a.service?.name || '')}</td><td>${esc(STATUS[a.status] || a.status)}</td>`
-        + `<td>${esc([a.source === 'ONLINE' ? 'Prenotato online' : '', a.notes].filter(Boolean).join(' – '))}</td></tr>`).join('')}
+        + `<td>${esc([a.location && !a.location.isMain ? `Studio: ${a.location.name}` : '', a.source === 'ONLINE' ? 'Prenotato online' : '', a.notes].filter(Boolean).join(' – '))}</td></tr>`).join('')}
       </tbody></table></div>`).join('')}</section>`;
   }).join('');
 

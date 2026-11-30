@@ -8,6 +8,7 @@ const { formatLocal } = require('../lib/time');
 const { normalizePhone } = require('../lib/phone');
 const { sendMail } = require('./mailer');
 const { sendWhatsapp, whatsappEnabled } = require('./whatsapp');
+const { locationInfo } = require('../lib/locations');
 
 const KINDS = ['CONFERMA', 'PROMEMORIA', 'ANNULLAMENTO', 'SPOSTAMENTO'];
 
@@ -28,6 +29,8 @@ function details(appt) {
     doctor: [appt.doctor.title, appt.doctor.firstName, appt.doctor.lastName].filter(Boolean).join(' '),
     when: formatLocal(appt.start),
     manageUrl: `${config.publicUrl}/appuntamento/${appt.manageToken}`,
+    // studio dell'appuntamento (nome, indirizzo, telefono, indicazioni)
+    place: locationInfo(appt.location),
   };
 }
 
@@ -43,10 +46,12 @@ function buildEmail(appt, kind) {
     `Prestazione: ${d.service}`,
     `Medico: ${d.doctor}`,
     `Data: ${d.when}`,
-    config.clinic.address ? `Indirizzo: ${config.clinic.address}` : null,
+    d.place.name !== config.clinic.name ? `Studio: ${d.place.name}` : null,
+    d.place.address ? `Indirizzo: ${d.place.address}` : null,
+    d.place.notes && kind !== 'ANNULLAMENTO' ? `Come arrivare: ${d.place.notes}` : null,
     '',
-    showLink ? `Per visualizzare o annullare l'appuntamento: ${d.manageUrl}` : null,
-    config.clinic.phone ? `Per informazioni: ${config.clinic.phone}` : null,
+    showLink ? `Per visualizzare, spostare o annullare l'appuntamento: ${d.manageUrl}` : null,
+    d.place.phone ? `Per informazioni: ${d.place.phone}` : null,
     '',
     config.clinic.name,
   ].filter((l) => l !== null).join('\n');
@@ -56,10 +61,13 @@ function buildEmail(appt, kind) {
     <p>Gentile ${esc(d.patient)},<br>${esc(intro)}</p>
     <table style="border-collapse:collapse;margin:12px 0">
       ${row('Prestazione', d.service, true)}${row('Medico', d.doctor)}${row('Data', d.when, true)}
-      ${config.clinic.address ? row('Indirizzo', config.clinic.address) : ''}
+      ${d.place.name !== config.clinic.name ? row('Studio', d.place.name, true) : ''}
+      ${d.place.address ? row('Indirizzo', d.place.address) : ''}
+      ${d.place.notes && kind !== 'ANNULLAMENTO' ? row('Come arrivare', d.place.notes) : ''}
     </table>
-    ${showLink ? `<p><a href="${esc(d.manageUrl)}" style="color:#0e7490">Visualizza o annulla l'appuntamento</a></p>` : ''}
-    ${config.clinic.phone ? `<p style="color:#6b7280">Per informazioni: ${esc(config.clinic.phone)}</p>` : ''}
+    ${d.place.address && kind !== 'ANNULLAMENTO' ? `<p><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.place.address)}" style="color:#0e7490">Apri l'indirizzo sulla mappa</a></p>` : ''}
+    ${showLink ? `<p><a href="${esc(d.manageUrl)}" style="color:#0e7490">Visualizza, sposta o annulla l'appuntamento</a></p>` : ''}
+    ${d.place.phone ? `<p style="color:#6b7280">Per informazioni: ${esc(d.place.phone)}</p>` : ''}
     <p>${esc(config.clinic.name)}</p></div>`;
 
   return { subject: `${t.subject} – ${config.clinic.name}`, text, html };
@@ -87,10 +95,10 @@ function buildWhatsappText(appt, kind) {
     head,
     `📅 ${d.when}`,
     `🩺 ${d.service} – ${d.doctor}`,
-    config.clinic.address && kind !== 'ANNULLAMENTO' ? `📍 ${config.clinic.address}` : null,
+    d.place.address && kind !== 'ANNULLAMENTO' ? `📍 ${[d.place.name !== config.clinic.name ? d.place.name : null, d.place.address].filter(Boolean).join(', ')}` : null,
     '',
     kind === 'ANNULLAMENTO'
-      ? `Per prenotare di nuovo può rispondere a questo messaggio${config.clinic.phone ? ` o chiamare lo ${config.clinic.phone}` : ''}.`
+      ? `Per prenotare di nuovo può rispondere a questo messaggio${d.place.phone ? ` o chiamare lo ${d.place.phone}` : ''}.`
       : `Se non può venire, la preghiamo di avvisarci rispondendo a questo messaggio o da qui: ${d.manageUrl}`,
   ];
   return lines.filter((l) => l !== null).join('\n');
@@ -128,8 +136,9 @@ async function notifyAppointment(apptOrId, kind) {
   if (!KINDS.includes(kind)) throw new Error(`Tipo di notifica sconosciuto: ${kind}`);
   const appt = typeof apptOrId === 'object' && apptOrId.patient
     ? apptOrId
-    : await prisma.appointment.findUnique({ where: { id: Number(apptOrId?.id ?? apptOrId) }, include: { patient: true, doctor: true, service: true } });
+    : await prisma.appointment.findUnique({ where: { id: Number(apptOrId?.id ?? apptOrId) }, include: { patient: true, doctor: true, service: true, location: true } });
   if (!appt) return { email: null, whatsapp: null };
+  if (appt.locationId && appt.location === undefined) appt.location = await prisma.location.findUnique({ where: { id: appt.locationId } });
   const out = { email: null, whatsapp: null };
   const p = appt.patient;
 
