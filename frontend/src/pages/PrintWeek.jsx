@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { api, download, errorMessage } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { DateTime, euro } from '../lib/time';
+import { DateTime } from '../lib/time';
 
 /**
  * Stampa settimanale di un singolo medico (A4 orizzontale).
@@ -83,7 +83,7 @@ export default function PrintWeek() {
           </header>
           <h1>{week.title} – {week.doctor.name}</h1>
           <p className="print-sub">
-            {[week.doctor.specialty, week.periodLabel, `${week.totals.count} appuntamenti`, `totale previsto ${euro(week.totals.amountCents)}`].filter(Boolean).join('  ·  ')}
+            {[week.doctor.specialty, week.periodLabel, `${week.totals.count} appuntamenti`].filter(Boolean).join('  ·  ')}
           </p>
 
           {week.days.map((day) => (
@@ -91,7 +91,7 @@ export default function PrintWeek() {
               <h2>
                 {day.label}
                 <small>
-                  {day.count} appuntamenti{day.amountCents ? ` · ${euro(day.amountCents)}` : ''}
+                  {day.count} appuntamenti
                   {day.hours ? ` · orario ${day.hours}` : ' · non in servizio'}
                   {day.absences.length ? ` · ${day.absences.join(', ')}` : ''}
                 </small>
@@ -99,15 +99,15 @@ export default function PrintWeek() {
               {day.rows.length === 0 ? <p className="print-none">Nessun appuntamento</p> : (
                 <table className="print-table">
                   <colgroup>
-                    <col style={{ width: '6%' }} /><col style={{ width: '5%' }} /><col style={{ width: '16%' }} /><col style={{ width: '10%' }} />
-                    <col style={{ width: '23%' }} /><col style={{ width: '11%' }} /><col style={{ width: '20%' }} /><col style={{ width: '9%' }} />
+                    <col style={{ width: '6%' }} /><col style={{ width: '5%' }} /><col style={{ width: '17%' }} /><col style={{ width: '11%' }} />
+                    <col style={{ width: '25%' }} /><col style={{ width: '11%' }} /><col style={{ width: '25%' }} />
                   </colgroup>
                   <thead>
-                    <tr><th>Ora</th><th>Fine</th><th>Paziente</th><th>Telefono</th><th>Prestazione</th><th>Stato</th><th>Note</th><th className="right">Tariffa</th></tr>
+                    <tr><th>Ora</th><th>Fine</th><th>Paziente</th><th>Telefono</th><th>Prestazione</th><th>Stato</th><th>Note</th></tr>
                   </thead>
                   <tbody>
                     {day.rows.map((r) => (r.type === 'free' ? (
-                      <tr key={`f${r.start}`} className="print-free"><td colSpan={8}>libero {r.time}–{r.endTime}</td></tr>
+                      <tr key={`f${r.start}`} className="print-free"><td colSpan={7}>libero {r.time}–{r.endTime}</td></tr>
                     ) : (
                       <tr key={`a${r.start}${r.patient}`} className={r.status === 'NON_PRESENTATO' ? 'print-noshow' : ''}>
                         <td><b>{r.time}</b></td>
@@ -117,7 +117,6 @@ export default function PrintWeek() {
                         <td>{r.service}</td>
                         <td>{r.statusLabel}</td>
                         <td>{[r.online ? 'Prenotato online' : '', r.notes].filter(Boolean).join(' – ')}</td>
-                        <td className="right">{euro(r.priceCents)}</td>
                       </tr>
                     )))}
                   </tbody>
@@ -127,8 +126,8 @@ export default function PrintWeek() {
           ))}
 
           <footer className="print-total">
-            <b>{week.totalLabel}: {week.totals.count} appuntamenti · {euro(week.totals.amountCents)}</b>
-            <span>Tariffe secondo il listino attuale; esclusi annullati e mancate presentazioni.</span>
+            <b>{week.totalLabel}: {week.totals.count} appuntamenti</b>
+            <span>Esclusi annullati e mancate presentazioni.</span>
           </footer>
         </article>
       )}

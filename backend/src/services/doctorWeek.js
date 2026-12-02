@@ -1,6 +1,6 @@
 /**
  * Settimana di un singolo medico, per la stampa e il PDF:
- * appuntamenti giorno per giorno, fasce libere, tariffe e totali.
+ * appuntamenti giorno per giorno, fasce libere e totali (senza tariffe).
  */
 const PDFDocument = require('pdfkit');
 const prisma = require('../lib/prisma');
@@ -8,7 +8,6 @@ const { hoursForDate } = require('../lib/schedule');
 const config = require('../lib/config');
 const { DateTime, TZ, hmToMin, localToDate, dayBounds } = require('../lib/time');
 const { freeIntervals } = require('./agendaReport');
-const { effective } = require('./catalog');
 
 const STATUS_LABEL = {
   PRENOTATO: 'Prenotato', CONFERMATO: 'Confermato', IN_ATTESA: 'In attesa',
@@ -18,7 +17,6 @@ const STATUS_LABEL = {
 const docName = (d) => [d.title, d.firstName, d.lastName].filter(Boolean).join(' ');
 const hm = (date) => DateTime.fromJSDate(date).setZone(TZ).toFormat('HH:mm');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const euro = (cents) => (cents == null ? '' : (cents / 100).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }));
 
 /**
  * @param {number} doctorId
@@ -50,9 +48,6 @@ async function buildDoctorWeek(doctorId, date, period = 'week') {
     prisma.timeOff.findMany({ where: { doctorId, start: { lt: to }, end: { gt: from } } }),
   ]);
 
-  // tariffa effettiva della prestazione per questo medico (quella del tariffario attuale)
-  const priceOf = new Map(doctor.services.map((l) => [l.serviceId, effective(l).priceCents]));
-  const servicePrice = (a) => (a.serviceId ? (priceOf.has(a.serviceId) ? priceOf.get(a.serviceId) : a.service?.priceCents ?? null) : null);
 
   const days = [];
   for (let i = 0; i < nDays; i++) {
@@ -81,7 +76,6 @@ async function buildDoctorWeek(doctorId, date, period = 'week') {
         statusLabel: STATUS_LABEL[a.status],
         online: a.source === 'ONLINE',
         notes: [multi && a.location ? `Studio: ${a.location.name}` : null, a.notes].filter(Boolean).join(' – '),
-        priceCents: a.status === 'NON_PRESENTATO' ? null : servicePrice(a),
       })),
       ...free.map(([s, e]) => ({ type: 'free', start: s, end: e, time: hm(s), endTime: hm(e) })),
     ].sort((x, y) => x.start - y.start || (x.type === 'free' ? 1 : -1));
@@ -94,7 +88,6 @@ async function buildDoctorWeek(doctorId, date, period = 'week') {
       absences: absences.map((t) => t.reason || 'Assenza'),
       rows,
       count: counted.length,
-      amountCents: counted.reduce((s, r) => s + (r.priceCents || 0), 0),
     });
   }
 
@@ -114,7 +107,6 @@ async function buildDoctorWeek(doctorId, date, period = 'week') {
     days,
     totals: {
       count: days.reduce((s, d) => s + d.count, 0),
-      amountCents: days.reduce((s, d) => s + d.amountCents, 0),
     },
   };
 }
@@ -132,9 +124,9 @@ function buildDoctorWeekPdf(week) {
     const left = doc.page.margins.left;
     const width = doc.page.width - doc.page.margins.left - doc.page.margins.right;
     const bottom = () => doc.page.height - doc.page.margins.bottom - 18;
-    // colonne: Ora, Fine, Paziente, Telefono, Prestazione, Stato, Note, Tariffa
-    const cols = [42, 38, 140, 82, 170, 70, 150, 0];
-    cols[7] = width - cols.slice(0, 7).reduce((a, b) => a + b, 0);
+    // colonne: Ora, Fine, Paziente, Telefono, Prestazione, Stato, Note (le tariffe non si stampano)
+    const cols = [42, 38, 150, 86, 190, 76, 0];
+    cols[6] = width - cols.slice(0, 6).reduce((a, b) => a + b, 0);
     const xs = cols.map((_, i) => left + cols.slice(0, i).reduce((a, b) => a + b, 0));
     const NAVY = '#0f2f3a'; const TEAL = '#0e7490'; const MUTED = '#6b7280'; const LINE = '#d5dbe3';
 
@@ -164,8 +156,8 @@ function buildDoctorWeekPdf(week) {
       const y = doc.y;
       doc.rect(left, y, width, 16).fill('#e0f2f7');
       doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(8);
-      ['Ora', 'Fine', 'Paziente', 'Telefono', 'Prestazione', 'Stato', 'Note', 'Tariffa'].forEach((t, i) => {
-        doc.text(t, xs[i] + 3, y + 4, { width: cols[i] - 6, align: i === 7 ? 'right' : 'left', lineBreak: false });
+      ['Ora', 'Fine', 'Paziente', 'Telefono', 'Prestazione', 'Stato', 'Note'].forEach((t, i) => {
+        doc.text(t, xs[i] + 3, y + 4, { width: cols[i] - 6, lineBreak: false });
       });
       doc.y = y + 18;
     }
@@ -174,7 +166,7 @@ function buildDoctorWeekPdf(week) {
     header();
     doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(16).text(`${week.title} – ${week.doctor.name}`, left, doc.y);
     doc.fillColor(MUTED).font('Helvetica').fontSize(10)
-      .text([week.doctor.specialty, week.periodLabel, `${week.totals.count} appuntamenti`, `totale previsto ${euro(week.totals.amountCents)}`].filter(Boolean).join('  ·  '));
+      .text([week.doctor.specialty, week.periodLabel, `${week.totals.count} appuntamenti`].filter(Boolean).join('  ·  '));
     doc.moveDown(0.6);
 
     // altezza stimata di un giorno, per non spezzarlo tra due pagine quando ci sta intero
@@ -196,7 +188,7 @@ function buildDoctorWeekPdf(week) {
       if (need <= pageRoom()) ensure(need); else ensure(60);
       doc.fillColor(TEAL).font('Helvetica-Bold').fontSize(11.5).text(`${day.label}`, left, doc.y, { continued: true })
         .fillColor(MUTED).font('Helvetica').fontSize(9)
-        .text(`   ${day.count} appuntamenti${day.amountCents ? ` · ${euro(day.amountCents)}` : ''}${day.hours ? ` · orario ${day.hours}` : ' · non in servizio'}${day.absences.length ? ` · ${day.absences.join(', ')}` : ''}`);
+        .text(`   ${day.count} appuntamenti${day.hours ? ` · orario ${day.hours}` : ' · non in servizio'}${day.absences.length ? ` · ${day.absences.join(', ')}` : ''}`);
       doc.moveDown(0.25);
       if (!day.rows.length) {
         doc.fillColor(MUTED).font('Helvetica-Oblique').fontSize(9).text('Nessun appuntamento', left + 3);
@@ -215,14 +207,14 @@ function buildDoctorWeekPdf(week) {
           continue;
         }
         const notes = [r.online ? 'Prenotato online' : '', r.notes].filter(Boolean).join(' – ');
-        const cells = [r.time, r.endTime, r.patient, r.phone, r.service, r.statusLabel, notes, euro(r.priceCents)];
+        const cells = [r.time, r.endTime, r.patient, r.phone, r.service, r.statusLabel, notes];
         doc.font('Helvetica').fontSize(8.5);
         const h = Math.max(...cells.map((c, i) => doc.heightOfString(String(c || ''), { width: cols[i] - 6 }))) + 6;
         if (ensure(h + 2)) tableHead();
         const y = doc.y;
         cells.forEach((c, i) => {
           doc.fillColor(i === 0 ? NAVY : '#1f2937').font(i === 0 || i === 2 ? 'Helvetica-Bold' : 'Helvetica').fontSize(8.5)
-            .text(String(c || ''), xs[i] + 3, y + 3, { width: cols[i] - 6, align: i === 7 ? 'right' : 'left' });
+            .text(String(c || ''), xs[i] + 3, y + 3, { width: cols[i] - 6 });
         });
         doc.y = y + h;
         doc.moveTo(left, doc.y).lineTo(left + width, doc.y).strokeColor(LINE).lineWidth(0.3).stroke();
@@ -235,9 +227,9 @@ function buildDoctorWeekPdf(week) {
     doc.moveTo(left, doc.y).lineTo(left + width, doc.y).strokeColor(NAVY).lineWidth(0.8).stroke();
     doc.moveDown(0.3);
     doc.fillColor(NAVY).font('Helvetica-Bold').fontSize(10)
-      .text(`${week.totalLabel}: ${week.totals.count} appuntamenti · ${euro(week.totals.amountCents)}`, left, doc.y, { width, align: 'right' });
+      .text(`${week.totalLabel}: ${week.totals.count} appuntamenti`, left, doc.y, { width, align: 'right' });
     doc.fillColor(MUTED).font('Helvetica').fontSize(7.5)
-      .text('Tariffe secondo il listino attuale; esclusi annullati e mancate presentazioni.', left, doc.y + 2, { width, align: 'right' });
+      .text('Esclusi annullati e mancate presentazioni.', left, doc.y + 2, { width, align: 'right' });
 
     footer();
     doc.end();

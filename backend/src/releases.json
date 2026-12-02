@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.15.3",
+    "date": "2026-12-02",
+    "title": "Stampa senza tariffe",
+    "items": [
+      "Tolte le tariffe dalla stampa degli appuntamenti previsti (giorno e settimana, pagina di stampa e PDF, anche quello allegato al promemoria ai medici)"
+    ]
+  },
+  {
     "version": "1.15.2",
     "date": "2026-11-30",
     "title": "Prenotazione online: email o telefono",
