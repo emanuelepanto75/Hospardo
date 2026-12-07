@@ -66,6 +66,18 @@ Lo stesso Excel si scarica dall'agenda con il pulsante **Excel 6 giorni**.
 consultabile anche senza internet (sola lettura). Postazioni autorizzate con chiave revocabile:
 [docs/EMERGENZA.md](docs/EMERGENZA.md).
 
+## Importare pazienti da un altro gestionale
+
+```bash
+docker compose cp pazienti.json app:/tmp/pazienti.json
+```
+```bash
+docker compose exec app npm run import:pazienti -- /tmp/pazienti.json --prova
+```
+Senza `--prova` importa davvero. Formato: elenco di `{ lastName, firstName, email, phone, fiscalCode, lastVisit }`.
+I pazienti già presenti (stesso codice fiscale, oppure stesso nome con stesso telefono o email) vengono solo completati.
+Il file contiene dati personali: non va mai messo nel repository.
+
 ## Versioni
 
 La versione in uso compare in basso nel menu, nella pagina di accesso e nella pagina **Novità** (`/novita`),

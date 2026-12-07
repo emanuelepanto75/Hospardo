@@ -1,6 +1,6 @@
 {
   "name": "hospardo-backend",
-  "version": "1.15.3",
+  "version": "1.15.4",
   "private": true,
   "description": "Hospardo – API agenda studio medico (Express + Prisma + PostgreSQL)",
   "main": "src/index.js",
@@ -16,6 +16,7 @@
     "setup": "node scripts/setup.js",
     "report:send": "node scripts/send-report.js",
     "import:tariffario": "node scripts/import-tariffario.js",
+    "import:pazienti": "node scripts/import-pazienti.js",
     "email:test": "node scripts/test-email.js"
   },
   "dependencies": {

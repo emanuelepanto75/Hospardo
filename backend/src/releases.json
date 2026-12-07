@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.15.4",
+    "date": "2026-12-07",
+    "title": "Importazione pazienti",
+    "items": [
+      "Comando per importare i pazienti da un vecchio gestionale (npm run import:pazienti), senza creare doppioni; la data dell'ultimo appuntamento va nelle note"
+    ]
+  },
+  {
     "version": "1.15.3",
     "date": "2026-12-02",
     "title": "Stampa senza tariffe",

@@ -4,3 +4,8 @@ dist/
 *.log
 .DS_Store
 backups/
+
+# dati di pazienti e tariffe da importare: non vanno mai nel repository (pubblico)
+/pazienti*.json
+/tariffario*.json
+/backend/pazienti*.json
