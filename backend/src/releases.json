@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.15.5",
+    "date": "2026-12-10",
+    "title": "Agenda: colori degli studi e ricerca paziente",
+    "items": [
+      "In agenda gli appuntamenti hanno il colore dello studio (legenda in basso)",
+      "Ricerca del paziente direttamente dall'agenda: si apre subito la sua scheda",
+      "Nuovo appuntamento dalla scheda paziente: nessun medico preimpostato (prima compariva un medico disattivato)"
+    ]
+  },
+  {
     "version": "1.15.4",
     "date": "2026-12-07",
     "title": "Importazione pazienti",

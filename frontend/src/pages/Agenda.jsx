@@ -7,6 +7,7 @@ import { DateTime, hmToMin, minToHm } from '../lib/time';
 import { STATUS, doctorName } from '../lib/constants';
 import AppointmentModal from '../components/AppointmentModal';
 import DoctorSelect from '../components/DoctorSelect';
+import PatientQuickSearch from '../components/PatientQuickSearch';
 import WhatsAppButton from '../components/WhatsAppButton';
 import { api, download, errorMessage } from '../lib/api';
 
@@ -60,6 +61,7 @@ export default function Agenda() {
   const [now, setNow] = useState(DateTime.now());
 
   const { data: doctors } = useApi('/doctors');
+  const { data: locations } = useApi('/locations');
   const { data: services } = useApi('/services');
 
   useEffect(() => { writePref('agenda.view', view); }, [view]);
@@ -199,6 +201,7 @@ export default function Agenda() {
           </h1>
         </div>
         <div className="toolbar-group">
+          <PatientQuickSearch />
           <span className="muted small">{count} appuntamenti</span>
           <label className="check small"><input type="checkbox" checked={showCancelled} onChange={(e) => setShowCancelled(e.target.checked)} /> annullati</label>
           <div className="segmented">
@@ -301,7 +304,8 @@ export default function Agenda() {
                       style={{
                         top: y(startMin), height: h,
                         left: `calc(${(lane / lanes) * 100}% + 2px)`, width: `calc(${100 / lanes}% - 4px)`,
-                        '--doc': a.doctor.color, '--st': st.color,
+                        // colore dello studio dell'appuntamento (se manca, quello del medico)
+                        '--doc': a.location?.color || a.doctor.color, '--st': st.color,
                       }}
                       onClick={(e) => { e.stopPropagation(); setModal({ appointment: a }); }}
                       title={`${DateTime.fromISO(a.start).toFormat('HH:mm')} ${a.patient.lastName} ${a.patient.firstName} – ${a.service?.name || ''} (${st.label})`}
@@ -329,6 +333,9 @@ export default function Agenda() {
         <span><span className="swatch-off" /> Assenza</span>
         <span><span className="swatch-closed" /> Fuori orario</span>
         <span><span className="swatch-exception" /> Orario straordinario</span>
+        {(locations || []).filter((l) => l.active).length > 1 && (locations || []).filter((l) => l.active).map((l) => (
+          <span key={`loc${l.id}`}><span className="swatch-loc" style={{ background: l.color }} /> {l.name}</span>
+        ))}
       </div>
 
       {modal && (

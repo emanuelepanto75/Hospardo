@@ -444,3 +444,8 @@ div.doctor-add input { border-radius: 99px; padding: 5px 12px; font-size: .88rem
 .appt-place { font-size: .72rem; opacity: .85; }
 .cancel-notice { margin-bottom: 10px; } .cancel-notice ul { margin-top: 6px; }
 .contact-hint { grid-column: 1 / -1; margin: -4px 0 0; }
+.quick-search { width: 230px; }
+.quick-search input { padding: 6px 10px; border-radius: 99px; font-size: .88rem; }
+.quick-search .ac-list { min-width: 340px; }
+.swatch-loc { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 3px; }
+@media (max-width: 860px) { .quick-search { width: 100%; } }

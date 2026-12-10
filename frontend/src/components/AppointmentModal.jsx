@@ -44,7 +44,8 @@ export default function AppointmentModal({ appointment, draft, doctors, services
   const startDt = src.start ? DateTime.fromISO(typeof src.start === 'string' ? src.start : src.start.toISOString()) : DateTime.now().startOf('hour').plus({ hours: 1 });
 
   const [patient, setPatient] = useState(appointment?.patient || draft?.patient || null);
-  const [doctorId, setDoctorId] = useState(src.doctorId || (user.doctorId ?? doctors[0]?.id));
+  // medico: quello indicato (es. colonna dell'agenda), il proprio per il medico, altrimenti da scegliere
+  const [doctorId, setDoctorId] = useState(src.doctorId || user.doctorId || '');
   const [serviceId, setServiceId] = useState(appointment?.serviceId ?? draft?.serviceId ?? '');
   const [date, setDate] = useState(startDt.toISODate());
   const [time, setTime] = useState(startDt.toFormat('HH:mm'));
@@ -85,6 +86,7 @@ export default function AppointmentModal({ appointment, draft, doctors, services
 
   async function save(force = false, extra = {}) {
     if (!patient && isNew) { setErr('Seleziona o crea un paziente'); return; }
+    if (!doctorId) { setErr('Scegli il medico'); return; }
     setSaving(true);
     setErr(null);
     const start = DateTime.fromISO(`${date}T${time}`).toUTC().toISO();
