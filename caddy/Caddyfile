@@ -42,6 +42,8 @@
 			flush_interval -1
 		}
 	}
+	# i browser chiedono sempre se i giochi sono cambiati (niente copie vecchie dopo un aggiornamento)
+	header /giochi/* Cache-Control "no-cache"
 	redir /giochi/tombola /giochi/tombola/ permanent
 	# il logo è letto dalla cartella della tombola sul server (TOMBOLA_DIR nel file .env)
 	handle_path /giochi/tombola/logo.png {

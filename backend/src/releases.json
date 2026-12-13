@@ -7,7 +7,8 @@
       "La Tombola di Natale si collega direttamente al server Hospardo: niente più Firebase, Firestore e Netlify, e nessun limite giornaliero di letture",
       "Il gioco è nella cartella del sito (site/giochi/tombola) e si aggiorna insieme all'agenda; dalla cartella TOMBOLA_DIR si legge solo il logo",
       "Numeri estratti in tempo reale sui telefoni; se il server si riavvia durante la partita tabellone e telefoni si ricollegano da soli e si riprende da dove si era",
-      "Se un'estrazione non riesce il tabellone spiega il motivo e il numero non viene perso"
+      "Se un'estrazione non riesce il tabellone spiega il motivo e il numero non viene perso",
+      "I browser ricaricano sempre la versione aggiornata dei giochi (niente pagine vecchie rimaste in memoria)"
     ]
   },
   {
