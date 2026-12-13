@@ -32,9 +32,12 @@ services:
       # dentro Docker il database si chiama "db", non "localhost"
       DATABASE_URL: postgresql://postgres:postgres@db:5432/hospardo?schema=public
       PORT: "4100"
+      # partite della tombola in corso: conservate anche quando l'agenda si aggiorna
+      TOMBOLA_STATE_FILE: /app/tombola/stato.json
     volumes:
       # la configurazione resta sul PC, in backend/.env (creala prima da backend/.env.example)
       - ./backend/.env:/app/backend/.env
+      - tombola:/app/tombola
     ports:
       - "${HOSPARDO_PORT:-4100}:4100"
 
@@ -68,7 +71,8 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./site:/srv/sito:ro
-      # cartella della tombola (hospardo.it/giochi/tombola/): TOMBOLA_DIR nel file .env, es. C:/progetti/Tombola
+      # logo della tombola (logo.png): cartella TOMBOLA_DIR nel file .env, es. C:/progetti/Tombola.
+      # Il gioco vero e proprio è nella cartella site/giochi/tombola.
       - ${TOMBOLA_DIR:-./giochi/tombola-assente}:/srv/tombola:ro
       - caddy_data:/data
       - caddy_config:/config
@@ -90,3 +94,4 @@ volumes:
   pgdata:
   caddy_data:
   caddy_config:
+  tombola:

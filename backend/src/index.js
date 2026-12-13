@@ -38,6 +38,8 @@ app.get('/api/version', (req, res) => res.set('Cache-Control', 'no-store').json(
 app.get('/api/releases', (req, res) => res.json(appVersion.releases));
 app.use('/api/auth', require('./routes/auth').router);
 app.use('/api/public', require('./routes/public'));
+// tombola di Natale del sito (hospardo.it/giochi/tombola/): accesso anonimo con un codice proprio
+app.use('/api/tombola', require('./routes/tombola'));
 // copia di emergenza scaricata dai PC dello studio con la loro chiave (prima del login)
 app.use('/api/emergency', require('./routes/emergency').publicRouter);
 

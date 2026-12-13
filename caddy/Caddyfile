@@ -35,11 +35,18 @@
 	handle @agenda_pubblica {
 		reverse_proxy app:4100
 	}
-	# giochi: la tombola è letta dalla sua cartella sul server (TOMBOLA_DIR nel file .env)
+	# giochi: la tombola è nella cartella site/giochi/tombola e si collega all'agenda (niente Firebase).
+	# Gli aggiornamenti in tempo reale (Server-Sent Events) passano subito, senza attese né compressione.
+	handle /api/tombola/* {
+		reverse_proxy app:4100 {
+			flush_interval -1
+		}
+	}
 	redir /giochi/tombola /giochi/tombola/ permanent
-	handle_path /giochi/tombola/* {
+	# il logo è letto dalla cartella della tombola sul server (TOMBOLA_DIR nel file .env)
+	handle_path /giochi/tombola/logo.png {
 		root * /srv/tombola
-		try_files {path} {path}/index.html /index.html
+		rewrite * /logo.png
 		file_server
 	}
 	handle {

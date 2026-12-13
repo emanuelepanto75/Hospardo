@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tombola di Natale - tabellone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Noto+Color+Emoji&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--red:#b3121f;--deep:#7a0a14;--green:#146b3a;--gold:#f5c518;--paper:#fffdf8;--ink:#1d1416;--soft:#f3e6e1}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(ellipse at 50% 0,#c8182a 0,var(--red) 40%,var(--deep) 100%) fixed;color:#fff;font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.garland{position:fixed;top:0;left:0;right:0;height:44px;z-index:1;pointer-events:none}
+.garland svg{width:100%;height:100%}
+.screen{position:relative;z-index:2;min-height:100vh;padding:56px clamp(12px,2vw,28px) 20px;max-width:1800px;margin:0 auto}
+[hidden]{display:none!important}
+.xmas{font-family:'Mountains of Christmas',Georgia,serif;font-weight:700}
+h1{margin:0;font-size:clamp(40px,5vw,72px);line-height:1.05}
+.btn{font-size:16px;line-height:1.3;min-height:44px;border-radius:999px;border:2px solid rgba(255,255,255,.8);background:transparent;color:#fff;font-weight:600;padding:8px 18px;cursor:pointer}
+.btn:hover{background:rgba(255,255,255,.12)}
+.btn.big{background:var(--gold);color:var(--ink);border-color:var(--gold);font-size:clamp(20px,2vw,26px);font-weight:900;padding:12px 36px;min-height:60px}
+.btn.on{background:#fff;color:var(--red);border-color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn:focus-visible,.chip:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.ctr{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+/* setup */
+.setup{max-width:720px;margin:10vh auto;background:var(--paper);color:var(--ink);border-radius:22px;padding:28px}
+.setup h2{margin:0 0 8px;color:var(--red)}
+.setup code{background:var(--soft);padding:2px 6px;border-radius:6px}
+/* lobby */
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(16px,3vw,48px);align-items:center;min-height:calc(100vh - 80px - clamp(116px,18vh + 22px,212px))}
+@media(max-width:900px){.lobby{grid-template-columns:minmax(0,1fr)}}
+.qrbox{background:#fff;border-radius:24px;padding:clamp(14px,2vw,24px);justify-self:center;box-shadow:0 18px 50px rgba(0,0,0,.35);position:relative}
+.qrbox img,.qrbox canvas{display:block;width:min(40vh,80vw)!important;height:auto!important;image-rendering:pixelated}
+.qrbox .holly{position:absolute;width:110px;top:-34px;left:-30px;transform:rotate(-18deg)}
+.lobby h1{font-size:clamp(48px,6vw,96px)}
+.lead{font-size:clamp(20px,2.2vw,30px);margin:8px 0 18px}
+.count{display:flex;align-items:baseline;gap:14px;margin:10px 0}
+.count b{font-size:clamp(64px,8vw,120px);line-height:1;color:var(--gold);font-weight:900}
+.count span{font-size:clamp(20px,2vw,28px)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;max-height:34vh;overflow:auto;margin-bottom:18px}
+.chip{background:rgba(255,255,255,.14);border:0;color:#fff;border-radius:999px;padding:6px 14px;font-weight:600;cursor:pointer;min-height:36px}
+.chip.new{animation:pop .6s}
+.chip::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#5ee07a;margin-right:7px;vertical-align:1px}
+.chip.idle{opacity:.6}.chip.idle::before{background:#bbb}
+.chip.ask{background:#fff;color:var(--red)}
+.url{font-size:14px;opacity:.85;word-break:break-all;text-align:center;margin-top:8px;color:var(--ink)}
+.deco{display:flex;gap:10px;align-items:flex-end}
+.deco3d{width:min(100%,520px);height:clamp(120px,20vh,240px);display:block;margin-top:0}
+@media(max-height:820px){.deco3d{display:none}}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background:
+ radial-gradient(circle at 8% 22%,rgba(255,214,120,.22) 0 26px,transparent 60px),
+ radial-gradient(circle at 92% 14%,rgba(255,214,120,.18) 0 34px,transparent 80px),
+ radial-gradient(circle at 70% 78%,rgba(255,255,255,.10) 0 40px,transparent 90px),
+ radial-gradient(circle at 30% 88%,rgba(255,214,120,.14) 0 22px,transparent 60px),
+ radial-gradient(circle at 50% 40%,rgba(255,255,255,.06) 0 120px,transparent 300px)}
+.lobby h1{background:linear-gradient(180deg,#fff7d6 0%,#f5c518 55%,#d39a00 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 0 rgba(90,8,16,.55)) drop-shadow(0 10px 18px rgba(0,0,0,.3))}
+.qrbox::after{content:'Inquadra qui';position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);background:var(--gold);color:var(--ink);font-weight:900;padding:8px 22px;border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.3);white-space:nowrap;font-size:18px}
+.qrbox{border:6px solid var(--gold)}
+.deco svg{height:clamp(70px,9vh,110px);width:auto}
+.deco .tree svg{height:clamp(140px,22vh,240px)}
+/* game */
+.game{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:clamp(12px,2vw,28px)}
+@media(max-width:900px){.game{grid-template-columns:minmax(0,1fr)}}
+.left{display:flex;flex-direction:column;gap:14px}
+.ball{aspect-ratio:1;width:min(100%,44vh);margin:0 auto;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff 0,#fff 30%,#f1e3dc 70%,#d9c3ba 100%);color:var(--red);display:grid;place-items:center;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 clamp(8px,1.4vw,16px) var(--gold);position:relative}
+.ball::before{content:'';position:absolute;top:-14px;left:50%;width:44px;height:26px;margin-left:-22px;background:var(--gold);border-radius:8px 8px 4px 4px}
+.ball b{font-size:clamp(90px,17vh,220px);font-weight:900;line-height:1;letter-spacing:-.03em}
+.ball.idle b{font-size:clamp(26px,3.6vh,40px);font-weight:700;text-align:center;padding:0 16%}
+.emo{position:absolute;right:-8%;bottom:-6%;width:42%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f6eee9);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 0 0 5px var(--gold);display:grid;place-items:center;font-family:'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:clamp(34px,8vh,96px);line-height:1;letter-spacing:-.1em;opacity:0;transform:scale(.3) rotate(-25deg);transition:opacity .3s,transform .5s cubic-bezier(.3,1.6,.5,1)}
+.emo.show{opacity:1;transform:none}
+.emo.long{font-size:clamp(26px,5.5vh,66px)}
+.ball.pop{animation:pop .5s ease-out}
+@keyframes pop{0%{transform:scale(.6) rotate(-20deg);opacity:.2}70%{transform:scale(1.06)}100%{transform:scale(1)}}
+.smorfia{text-align:center;font-size:clamp(24px,3vw,40px);color:var(--gold);min-height:1.3em;margin:0;line-height:1.1}
+.last{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;min-height:58px;align-items:center}
+.last span{width:clamp(44px,4.4vw,58px);aspect-ratio:1;border-radius:50%;background:rgba(255,255,255,.16);display:grid;place-items:center;font-weight:700;font-size:clamp(18px,1.8vw,24px)}
+.last span:first-child{background:#fff;color:var(--red)}
+.stat{text-align:center;font-size:18px;margin:0}
+.right{display:flex;flex-direction:column;gap:14px}
+.board{background:var(--paper);color:var(--ink);border-radius:20px;padding:clamp(10px,1.4vw,20px);box-shadow:0 12px 34px rgba(0,0,0,.3);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,1vw,14px)}
+.blk{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(3px,.4vw,6px);padding:clamp(4px,.5vw,8px);border-radius:12px;background:var(--soft)}
+.cell{aspect-ratio:1.25;display:grid;place-items:center;border-radius:8px;font-weight:700;font-size:clamp(16px,2.1vw,34px);background:var(--paper);color:#9b8a86;transition:background .3s,color .3s}
+.cell.out{background:var(--red);color:#fff}
+.cell.now{background:var(--gold);color:var(--ink);animation:pulse 1.2s ease-in-out 3}
+@keyframes pulse{50%{transform:scale(1.12)}}
+.prizes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.prize .cnt{display:block;font-size:clamp(14px,1.2vw,18px);font-weight:900;opacity:.9}
+.prize.full{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.prize.part{background:rgba(255,255,255,.14)}
+.pgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:14px 0}
+.pgrid label{display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700}
+.pgrid input{width:80px;min-height:52px;font-size:24px;text-align:center;border-radius:12px;border:2px solid #d9c3ba}
+.pcons{display:flex;gap:8px;align-items:center;justify-content:center;font-weight:600}
+.pcons input{width:22px;height:22px}
+.dice{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:12px}
+.die{border-radius:16px;background:#f3e6e1;padding:10px;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:700;font-size:18px}
+.die b{display:grid;place-items:center;width:74px;height:74px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 3px #d9c3ba;font-size:44px;color:var(--red)}
+.die.win{background:var(--gold)}.die.win b{box-shadow:inset 0 0 0 3px var(--red)}
+.die.out{opacity:.45}
+.die.rolling b{animation:shake .15s infinite}
+@keyframes shake{50%{transform:rotate(12deg) scale(1.05)}}
+.small{font-size:14px;opacity:.8}
+.win .wlist{font-size:clamp(16px,2vw,24px);font-weight:600;margin:0 0 10px}
+.prize{border-radius:14px;border:2px solid rgba(255,255,255,.7);padding:8px 10px;text-align:center}
+.prize b{display:block;font-size:clamp(16px,1.5vw,22px)}
+.prize small{display:block;font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.prize.done{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+.prize.next{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
+.opts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}
+.opts label{display:flex;align-items:center;gap:6px}
+select{min-height:44px;border-radius:10px;border:0;padding:0 10px;font-size:16px}
+/* overlays */
+.ov{position:fixed;inset:0;background:rgba(40,4,8,.8);display:none;place-items:center;padding:16px;z-index:10}
+.ov.show{display:grid}
+.dlg{background:var(--paper);color:var(--ink);border-radius:24px;padding:clamp(18px,3vw,40px);max-width:min(980px,100%);width:100%;max-height:100%;overflow:auto;text-align:center;position:relative}
+.dlg h2{margin:0 0 8px;font-size:clamp(28px,4vw,48px);line-height:1.05;color:var(--red)}
+.dlg .btn{border-color:#d9c3ba;color:var(--ink)}
+.win{background:var(--gold)}
+.win .wprize{font-size:clamp(48px,8vw,120px);margin:0;color:var(--red);line-height:1}
+.win .who{font-size:clamp(40px,6vw,96px);font-weight:900;line-height:1.05;margin:10px 0}
+.win .sub{font-size:clamp(18px,2.4vw,30px);font-weight:600;margin:0 0 16px}
+.win .btn.big{background:var(--red);color:#fff;border-color:var(--red)}
+.win .gifts{display:flex;justify-content:center;gap:14px;margin-top:10px}.win .gifts svg{height:70px}
+.host{position:fixed;left:0;bottom:6px;z-index:1;display:flex;align-items:flex-end;gap:4px;pointer-events:none;max-width:min(620px,70vw)}
+.host.flip{flex-direction:row-reverse}
+.host .guy{width:clamp(110px,10vw,160px);height:clamp(140px,13vw,205px);flex:none;position:relative}
+.host .guy canvas{width:100%;height:100%;display:block}
+.host .guy svg{width:100%;height:auto;display:block;position:absolute;bottom:0}
+.host .mouth{transition:ry .08s}
+.host.talk .mouth{animation:talk .22s infinite alternate}
+.host.talk .arm-r{animation:wave .5s infinite alternate;transform-origin:126px 140px}
+@keyframes talk{from{ry:2}to{ry:7}}
+@keyframes wave{from{transform:rotate(0)}to{transform:rotate(-14deg)}}
+.bubble{background:#fff;color:var(--ink);border-radius:20px 20px 20px 4px;padding:12px 16px;font-weight:700;font-size:clamp(16px,1.6vw,24px);line-height:1.25;box-shadow:0 10px 26px rgba(0,0,0,.3);margin-bottom:clamp(90px,9vw,140px);opacity:0;transform:translateY(8px) scale(.96);transition:opacity .25s,transform .25s;width:max-content;max-width:min(440px,50vw)}
+.host.flip .bubble{border-radius:20px 20px 4px 20px}
+.bubble.show{opacity:1;transform:none}
+body.playing .host{top:38px;bottom:auto;align-items:flex-start;z-index:15}
+body.playing .host .guy{width:clamp(90px,7vw,120px);height:clamp(115px,9vw,155px)}
+body.playing .bubble{margin:clamp(24px,2.4vw,36px) 0 0;border-radius:4px 20px 20px 20px}
+body.playing .host.flip .bubble{border-radius:20px 4px 20px 20px}
+.bubble small{display:block;font-size:13px;font-weight:600;color:var(--red);margin-bottom:2px}
+.logo{display:block;background:#fff;border-radius:14px;padding:8px 12px;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.logo img{display:block;height:clamp(48px,7vh,90px);width:auto;max-width:280px;object-fit:contain}
+.toplogo{text-align:center;position:relative;z-index:2;margin:-8px 0 6px}
+.toplogo .logo{display:inline-block;padding:8px 14px;border-radius:18px}
+.toplogo .logo img{height:clamp(100px,18vh,190px);max-width:none}
+.gamelogo{position:fixed;top:48px;right:clamp(12px,2vw,28px);z-index:3}
+.gamelogo img{height:clamp(56px,9vh,100px);max-width:none}
+body:not(.playing) .gamelogo{display:none}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#fff;color:var(--red);font-weight:700;padding:10px 18px;border-radius:999px;z-index:20;box-shadow:0 8px 20px rgba(0,0,0,.3)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="garland" id="garland"></div>
+
+<section class="screen" id="sSetup" hidden>
+  <div class="setup">
+    <h2>Non riesco a collegarmi al server</h2>
+    <p>Controlla la connessione a internet e ricarica la pagina. Se il problema resta, il server Hospardo potrebbe essere spento o in aggiornamento.</p>
+    <p id="setupErr" style="color:#b3121f"></p>
+    <p>Puoi comunque giocare <b>solo come estrattore</b>: il tabellone estrae, annuncia e tiene il conto dei premi, e i giocatori usano le cartelle di carta.</p>
+    <button class="btn big" id="soloBtn0" style="color:#1d1416">Gioca solo come estrattore</button>
+  </div>
+</section>
+
+<section class="screen" id="sLoad"><p class="lead" style="text-align:center;margin-top:30vh">Preparo la tombola…</p></section>
+
+<section class="screen" id="sLobby" hidden>
+  <div class="toplogo"><span class="logo" hidden id="logo1"><img src="logo.png" alt="AIAS Acireale ETS" onload="this.parentNode.hidden=false" onerror="this.parentNode.remove()"></span></div>
+  <div class="lobby">
+    <div>
+      <div class="qrbox"><div class="holly" id="holly"></div><div id="qr"></div><p class="url" id="url"></p></div>
+    </div>
+    <div>
+      <h1 class="xmas">Tombola di Natale</h1>
+      <p class="lead">Inquadra il QR code con il telefono, scrivi il tuo nome e ricevi la tua cartella.</p>
+      <div class="count"><b id="nPlayers">0</b><span id="nLabel">giocatori pronti</span></div>
+      <div class="chips" id="chips" aria-label="Giocatori"></div>
+      <div class="ctr" style="justify-content:flex-start">
+        <button class="btn big" id="start" disabled>Inizia la tombola</button>
+        <button class="btn" id="prizeBtn1">Premi</button>
+        <button class="btn" id="soloBtn1">Solo estrazione (cartelle di carta)</button>
+        <button class="btn" id="musicBtn">Musica</button>
+        <button class="btn" id="pnBtn">Numeri sui telefoni: sì</button>
+        <button class="btn" id="fs1">Schermo intero</button>
+      </div>
+      <p style="font-size:14px;opacity:.85;margin-top:10px" id="lobbyHint">Clicca una volta sulla pagina per attivare musica e voce. Tocca un nome per toglierlo dalla partita.</p>
+      <div class="deco" id="deco"><span class="tree" id="tree"></span><span id="g1"></span><span id="g2"></span></div>
+    </div>
+  </div>
+</section>
+
+<section class="screen" id="sGame" hidden>
+  <div class="game">
+    <div class="left">
+      <h1 class="xmas" style="text-align:center">Tombola di Natale</h1>
+      <div class="ball idle" id="ball"><div class="emo" id="emo" aria-hidden="true"></div><b id="num">Premi “Estrai”</b></div>
+      <p class="smorfia xmas" id="smo"></p>
+      <div class="last" id="last"></div>
+      <p class="stat" id="stat"></p>
+      <div class="ctr"><button class="btn big" id="draw">Estrai</button></div>
+      <div class="ctr">
+        <button class="btn" id="auto">Estrazione automatica</button>
+        <button class="btn" id="repeat">Ripeti</button>
+        <button class="btn" id="undo">Annulla ultimo</button>
+      </div>
+      <div class="opts">
+        <label>Ogni <select id="every"><option>5</option><option>8</option><option>10</option><option>15</option><option>20</option></select> secondi</label>
+        <button class="btn on" id="voiceBtn">Voce attiva</button>
+        <label>Voce di Turiddu <select id="voiceSel" aria-label="Voce di Turiddu"></select></label>
+        <button class="btn" id="voiceTest">Prova voce</button>
+        <button class="btn on" id="smoBtn">Smorfia</button>
+        <button class="btn on" id="sicBtn">Parla siciliano</button>
+      </div>
+    </div>
+    <div class="right">
+      <div class="board" id="board"></div>
+      <div class="prizes" id="prizes"></div>
+      <div class="ctr">
+        <span id="players"></span>
+        <button class="btn" id="assignBtn">Assegna premio a mano</button>
+        <button class="btn" id="diceBtn">Lancia il dado</button>
+        <button class="btn" id="prizeBtn2">Premi</button>
+        <button class="btn" id="soloExit" hidden>Torna ai telefoni</button>
+        <button class="btn" id="fs2">Schermo intero</button>
+        <button class="btn" id="newBtn">Nuova tombolata</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<span class="logo gamelogo" hidden><img src="logo.png" alt="AIAS Acireale ETS" onload="this.parentNode.hidden=false" onerror="this.parentNode.remove()"></span>
+<div class="host" id="host"><div class="guy" id="guy"></div><div class="bubble" id="bubble"><small>Turiddu</small><span id="bubbleT"></span></div></div>
+
+<div class="ov" id="winOv" role="dialog" aria-modal="true" aria-labelledby="winP">
+  <div class="dlg win">
+    <p class="wprize xmas" id="winP"></p>
+    <p class="who" id="winWho"></p>
+    <p class="sub" id="winSub"></p>
+    <div class="ctr"><button class="btn big" id="winGo">Continua</button></div>
+    <div class="gifts" id="gifts"></div>
+  </div>
+</div>
+
+<div class="ov" id="prizeOv" role="dialog" aria-modal="true" aria-labelledby="prizeT">
+  <div class="dlg">
+    <h2 id="prizeT">Quanti premi per categoria?</h2>
+    <p>Raggiunto il numero di premi di una categoria, non si assegnano altre vincite per quella categoria. Ogni cartella può vincere un solo premio per categoria.</p>
+    <div class="pgrid" id="pgrid"></div>
+    <label class="pcons"><input type="checkbox" id="pCons"> Tombola di consolazione (alla tombola successiva all'ultima)</label>
+    <div class="ctr" style="margin-top:14px"><button class="btn big" id="prizeSave">Salva</button><button class="btn" id="prizeReset">Regolamento 2026</button><button class="btn" id="prizeNo">Annulla</button></div>
+    <p class="small" id="prizeNote"></p>
+  </div>
+</div>
+
+<div class="ov" id="assignOv" role="dialog" aria-modal="true" aria-labelledby="assignT">
+  <div class="dlg">
+    <h2 id="assignT">Assegna un premio</h2>
+    <p>Per chi gioca con la cartella di carta: verificate la cartella, poi scegliete la vincita e scrivete il nome.</p>
+    <div class="ctr" id="assignCats"></div>
+    <div class="ctr" style="margin-top:12px"><input type="text" id="assignName" placeholder="Nome del vincitore" maxlength="40" style="min-height:48px;border-radius:12px;border:2px solid #d9c3ba;padding:0 14px;font-size:18px;min-width:260px"></div>
+    <div class="ctr" style="margin-top:14px"><button class="btn big" id="assignGo">Assegna</button><button class="btn" id="assignNo">Annulla</button></div>
+  </div>
+</div>
+
+<div class="ov" id="diceSetOv" role="dialog" aria-modal="true" aria-labelledby="diceSetT">
+  <div class="dlg">
+    <h2 id="diceSetT">Vincita simultanea: lancio del dado</h2>
+    <p>Scrivete i nomi di chi ha dichiarato insieme, uno per riga. Vince chi fa il numero più alto; in caso di parità si rilancia.</p>
+    <textarea id="diceNames" rows="5" style="width:min(100%,420px);border-radius:12px;border:2px solid #d9c3ba;padding:10px;font:inherit;font-size:18px"></textarea>
+    <div class="ctr" style="margin-top:10px"><label>Premi rimasti da assegnare <input type="number" id="diceK" min="1" max="20" value="1" style="width:70px;min-height:44px;font-size:18px;text-align:center"></label><label>Categoria <select id="diceCat"></select></label></div>
+    <div class="ctr" style="margin-top:14px"><button class="btn big" id="diceGo">Lancia!</button><button class="btn" id="diceNo">Annulla</button></div>
+  </div>
+</div>
+
+<div class="ov" id="diceOv" role="dialog" aria-modal="true" aria-labelledby="diceT">
+  <div class="dlg">
+    <h2 id="diceT">Vincita simultanea!</h2>
+    <p id="diceSub"></p>
+    <div class="dice" id="dice"></div>
+    <div class="ctr" style="margin-top:14px"><button class="btn big" id="diceOk" disabled>Continua</button></div>
+  </div>
+</div>
+
+<div class="ov" id="newOv" role="dialog" aria-modal="true" aria-labelledby="newT">
+  <div class="dlg">
+    <h2 id="newT">Nuova tombolata?</h2>
+    <p>Si torna alla schermata di attesa con il QR code. Chi ha già giocato riceve da solo una nuova cartella.</p>
+    <div class="ctr"><button class="btn big" id="newYes">Sì, nuova tombolata</button><button class="btn" id="newNo">Annulla</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="rete.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="common.js"></script>
+<script src="scena3d.js"></script>
+<script>
+{
+const T = Tombola, $ = id => document.getElementById(id);
+const show = id => ['sSetup','sLoad','sLobby','sGame'].forEach(s => $(s).hidden = s !== id);
+const UNITS = ['zero','uno','due','tre','quattro','cinque','sei','sette','otto','nove'];
+/* il banditore siciliano */
+const SIC = {
+  units: ['zeru','unu','dui','tri','quattru','cincu','sei','setti','ottu','novi'],
+  intro: ['Niscìu u','Talìa chi niscìu: u','Attenzioni, arrivò u','Ccà c\'è u','Rapiti l\'occhi: u','Mizzica, niscìu u'],
+  joke: {1:'L\'Italia! Forza azzurri!',6:'Quella che guarda a terra! Avete capito, vero?',16:'Il culo! E stasera ne serve tanto per vincere!',21:'La donna nuda! Copritevi, che fa freddo!',27:'Il vaso da notte! Speriamo sia pulito.',28:'Le tette! Occhi sulla cartella, prego!',30:'Le palle del tenente! Signorsì!',59:'I peli! Ognuno guardi i suoi.',71:'L\'uomo di merda! Nessuno si senta chiamato in causa!',2:'A picciridda!',3:'A gatta, miàu!',4:'U porcu! Nun taliati a mia.',13:'Sant\'Antoniu, pinsàtici vui!',14:'U mbriacu! Cu fu ca si vippi tuttu u vinu?',16:'U culu! Cu l\'havi, l\'havi.',22:'U pazzu! Ccà ni canuscemu tutti.',25:'Natali! Bon Natali a tutti!',33:'L\'anni di Cristu!',42:'U cafè! Cu mu offri?',45:'U vinu bonu! Ammuccàtivillu.',46:'I picciuli! Cu sapi cu i havi.',47:'U mortu! Nun vi scantati.',48:'U mortu ca parla! Ora sì ca mi scantu.',50:'U pani!',52:'A mamma! A mamma è sempri a mamma.',71:'L\'omu di nenti!',75:'Pulcinella!',77:'I diavuli!',82:'A tavula cunzata! Vinni l\'ura di manciari?',90:'A paura! Calma, ca nun c\'è nenti di scantàrisi!'},
+  start: n => `Accuminciamu! Iòcanu ${n} cartelle. Bona fortuna a tutti, e nuddu s\'arrabbiassi!`,
+  win: (who, prize, many) => `Fermi tutti, fermi! ${who} ${many?'ficiru':'fici'} ${prize}! Mizzica! ${many?'Pigghiativi':'Pigghiati'} u rialu!`,
+  tombola: (who, many) => `Tombola! ${who} ${many?'ficiru':'fici'} tombola! Mizzica chi fortuna! ${many?'Pigghiativi':'Pigghiati'} u rialu, e bon Natali!`
+};
+
+/* decorations */
+T.snow($('snow'), 110);
+$('garland').innerHTML = T.art.garland(14);
+$('holly').innerHTML = T.art.holly; $('tree').innerHTML = T.art.tree;
+$('g1').innerHTML = T.art.gift('#146b3a','#f5c518'); $('g2').innerHTML = T.art.gift('#fff','#b3121f');
+$('gifts').innerHTML = T.art.gift('#146b3a','#f5c518') + T.art.gift('#b3121f','#fff') + T.art.gift('#fff','#146b3a');
+
+/* Turiddu, l'animatore */
+/* Turiddu e decorazioni in 3D (se il computer lo supporta), altrimenti disegni piatti */
+let walkDir = 0;
+if(window.Scena3D && Scena3D.ok){
+  const gc = document.createElement('canvas'); $('guy').appendChild(gc);
+  try{ Scena3D.turiddu(gc, () => $('host').classList.contains('talk'), () => walkDir); }catch(e){ console.error(e); gc.remove(); $('guy').innerHTML = T.art.turiddu; }
+  const dc = document.createElement('canvas'); dc.className = 'deco3d';
+  try{ $('deco').replaceWith(dc); Scena3D.deco(dc); }catch(e){ console.error(e); }
+} else $('guy').innerHTML = T.art.turiddu;
+
+/* Turiddu passeggia per lo schermo, senza mai passare sopra il QR code */
+let hostX = 20, targetX = 20, nextMove = 0;
+function hostRect(x){ const h = $('host'), g = h.querySelector('.guy').getBoundingClientRect(); const r = h.getBoundingClientRect(); return {left: x, right: x + g.width, top: g.top, bottom: g.bottom}; }
+function blocked(x){
+  const q = document.querySelector('#sLobby:not([hidden]) .qrbox'); if(!q) return false;
+  const a = q.getBoundingClientRect(), b = hostRect(x), pad = 30;
+  return !(b.right < a.left - pad || b.left > a.right + pad || b.bottom < a.top - pad || b.top > a.bottom + 40);
+}
+function zone(){
+  const playing = document.body.classList.contains('playing');
+  const gw = $('host').querySelector('.guy').getBoundingClientRect().width;
+  if(playing){ const left = document.querySelector('.left'); const w = left ? left.getBoundingClientRect().right : innerWidth/3; return [8, Math.max(8, w - gw - 8)]; }
+  return [8, innerWidth - gw - 8];
+}
+function pickTarget(){
+  const [a, b] = zone();
+  for(let i=0;i<30;i++){ const x = a + Math.random()*(b - a); let ok = true; const steps = 12;
+    for(let k=0;k<=steps;k++){ if(blocked(hostX + (x - hostX)*k/steps)){ ok = false; break; } }
+    if(ok) return x; }
+  return hostX;
+}
+let lastT = performance.now();
+(function walk(now){
+  requestAnimationFrame(walk);
+  const dt = Math.min(.05, (now - lastT)/1000); lastT = now;
+  const talking = $('host').classList.contains('talk');
+  const [a, b] = zone();
+  if(blocked(hostX)){ /* resize put him on the QR: jump to a free spot */ for(let x = b; x >= a; x -= 40){ if(!blocked(x)){ hostX = targetX = x; break; } } }
+  if(!talking && now > nextMove && Math.abs(targetX - hostX) < 2){ targetX = pickTarget(); nextMove = now + 5000 + Math.random()*7000; }
+  const d = targetX - hostX;
+  if(!talking && Math.abs(d) > 2 && !matchMedia('(prefers-reduced-motion: reduce)').matches){ const step = Math.sign(d) * Math.min(Math.abs(d), 70*dt); if(!blocked(hostX + step)) hostX += step; else targetX = hostX; walkDir = Math.sign(d); }
+  else walkDir = 0;
+  hostX = Math.max(a, Math.min(b, hostX));
+  const h = $('host'), playing = document.body.classList.contains('playing');
+  const flip = playing ? false : hostX > innerWidth/2;
+  h.classList.toggle('flip', flip);
+  const gw = h.querySelector('.guy').getBoundingClientRect().width, hw = h.getBoundingClientRect().width;
+  h.style.transform = `translateX(${flip ? hostX + gw - hw : hostX}px)`;
+})(performance.now());
+let bubbleTimer = null;
+function host(text, speak, speechText){
+  $('bubbleT').textContent = text; $('bubble').classList.add('show');
+  clearTimeout(bubbleTimer);
+  const hide = () => { $('host').classList.remove('talk'); T.music.duck(false); bubbleTimer = setTimeout(() => $('bubble').classList.remove('show'), 4000); };
+  if(speak && local.voice){ T.say(speechText || text, .92, () => { $('host').classList.add('talk'); T.music.duck(true); }, hide); }
+  else { $('host').classList.add('talk'); setTimeout(hide, Math.min(4000, 600 + text.length*45)); }
+}
+const LOBBY_LINES = {
+  sic: ['Trasiti, trasiti! Inquadrate u QR code!','Cu nun havi a cartella, nun vinci! Pigghiativilla!','Ancora picca e s\'accumincia!','Siete tutti pronti? Pigghiate u telefoninu!','Iò sugnu Turiddu, e stasira cu mia si vinci!'],
+  it: ['Venite, venite! Inquadrate il QR code!','Chi non ha la cartella non vince!','Ancora un attimo e si comincia!','Siete tutti pronti? Prendete il telefono!','Io sono Turiddu, il vostro animatore!']
+};
+const MID_LINES = {
+  sic: ['Zitti, nun parlati!','Taliati bonu a cartella!','Cu è ca parla? Silenzio!','Attenzioni, ca ora veni u bonu!','Concentrazioni, picciotti!'],
+  it: ['Silenzio, non parlate!','Guardate bene la cartella!','Chi è che parla? Silenzio!','Attenzione, adesso viene il bello!','Concentrazione, ragazzi!']
+};
+const pickLine = o => { const a = local.sic ? o.sic : o.it; return a[T.rndInt(a.length)]; };
+let lobbyTick = 0, clicked = false;
+document.addEventListener('pointerdown', () => { clicked = true; });
+/* in attesa Turiddu parla ogni ~30 secondi (il browser lo lascia parlare solo dopo il primo clic sulla pagina) */
+setInterval(() => { if(room && room.status === 'lobby' && !$('bubble').classList.contains('show')) host(pickLine(LOBBY_LINES), clicked && ++lobbyTick % 2 === 1); }, 15000);
+
+/* local settings */
+const LKEY = 'tombola-host-v1';
+let local = {room: '', voice: true, smorfia: true, sic: false, every: 10, music: true};
+try{ Object.assign(local, JSON.parse(localStorage.getItem(LKEY)) || {}); }catch(e){}
+if(!local.it2){ local.sic = false; local.it2 = true; try{ localStorage.setItem(LKEY, JSON.stringify(local)); }catch(e){} }
+const saveLocal = () => { try{ localStorage.setItem(LKEY, JSON.stringify(local)); }catch(e){} };
+
+const cfg = window.FIREBASE_CONFIG || {};
+const fbOK = !!window.firebase;
+let fs = null, auth = null;
+if(fbOK){
+  firebase.initializeApp(cfg);
+  fs = firebase.firestore(); auth = firebase.auth();
+  try{ fs.settings({experimentalAutoDetectLongPolling: true, merge: true}); }catch(e){}
+} else {
+  show('sSetup');
+  $('setupErr').textContent = 'Non riesco a caricare il collegamento (rete.js): controlla la connessione a internet.';
+}
+let presence = {};
+
+let liveRef = null, live = {drawn: [], winners: {}, last: null};
+let uid = null, roomRef = null, room = null, players = {}, timer = null, lastSeen = new Set(), askKick = null;
+const roomCode = () => { const A = 'abcdefghjkmnpqrstuvwxyz23456789'; let s = ''; for(let i=0;i<8;i++) s += A[T.rndInt(A.length)]; return s; };
+const playerUrl = () => new URL('index.html?r=' + local.room, location.href).href;
+
+function toast(t){ const d = document.createElement('div'); d.className = 'toast'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
+/* spiega l'errore del server invece di un generico "connessione assente" */
+function netError(e, what){
+  const code = (e && e.code) || '';
+  if(code === 'unavailable') return 'Connessione assente (' + what + '): controlla internet e riprova.';
+  if(code === 'permission-denied') return 'Operazione non permessa (' + what + '): ricarica la pagina.';
+  if(code === 'unauthenticated') return 'Accesso scaduto: ricarica la pagina.';
+  if(code === 'resource-exhausted') return 'Il server è pieno (' + what + '): riprova tra poco.';
+  return 'Errore del server (' + what + '): ' + ((e && e.message) || code || 'sconosciuto') + '. Riprova.';
+}
+
+/* ---------- premi (regolamento Tombola Solidale 2026) ---------- */
+const PDEF = {Ambo: 8, Terno: 6, Quaterna: 4, Cinquina: 3, Tombola: 2, cons: true};
+if(!local.prizeCfg) local.prizeCfg = {...PDEF};
+const pcfg = () => (room && room.prizeCfg) || local.prizeCfg || PDEF;
+const maxFor = (cat, c) => { c = c || pcfg(); return cat === 'Tombola' ? (+c.Tombola || 0) + (c.cons ? 1 : 0) : (+c[cat] || 0); };
+const labelFor = (cat, idx, c) => { c = c || pcfg(); return cat === 'Tombola' && idx >= (+c.Tombola || 0) ? 'Tombola di consolazione' : cat; };
+const ORD = ['','primo','secondo','terzo','quarto','quinto','sesto','settimo','ottavo','nono','decimo'];
+
+/* ---------- modalità solo estrattore (senza telefoni, senza internet) ---------- */
+let solo = false;
+function persistSolo(){ if(solo){ local.soloState = {room, live}; saveLocal(); } }
+function saveRoom(patch){ if(solo){ Object.assign(room, patch); persistSolo(); renderAll(); return Promise.resolve(); } return roomRef.update(patch); }
+function saveLive(obj){ live = obj; if(solo){ persistSolo(); return Promise.resolve(); } return liveRef.set(obj); }
+function startSolo(fresh){
+  solo = true; local.soloActive = true;
+  const st = local.soloState;
+  if(!fresh && st && st.room && st.room.status !== 'lobby'){ room = st.room; live = st.live || {drawn: [], winners: {}, last: null}; }
+  else { room = {status: 'playing', round: 1, solo: true, prizeCfg: {...local.prizeCfg}, winners: {}, inGame: []}; live = {drawn: [], winners: {}, last: null}; }
+  players = {}; persistSolo(); saveLocal();
+  try{ T.music.stop(); }catch(e){}
+  $('soloExit').hidden = false;
+  renderAll();
+  host('Modalità solo estrattore: io estraggo, voi segnate sulle cartelle di carta. Siete tutti pronti?', true);
+}
+$('soloBtn0').addEventListener('click', () => startSolo(false));
+$('soloBtn1').addEventListener('click', () => startSolo(false));
+$('soloExit').addEventListener('click', () => { local.soloActive = false; saveLocal(); location.reload(); });
+
+if(local.soloActive){ setTimeout(() => startSolo(false), 0); }
+else if(fbOK) auth.onAuthStateChanged(async u => {
+  if(!u){ auth.signInAnonymously().catch(e => { show('sSetup'); $('setupErr').textContent = netError(e, 'accesso'); }); return; }
+  uid = u.uid;
+  try{
+    if(local.room){
+      const snap = await fs.collection('rooms').doc(local.room).get();
+      if(!snap.exists || snap.data().host !== uid) local.room = '';
+    }
+    if(!local.room){
+      local.room = roomCode(); saveLocal();
+      await fs.collection('rooms').doc(local.room).set({host: uid, round: 1, status: 'lobby', drawn: [], winners: {}, redo: [], created: firebase.firestore.FieldValue.serverTimestamp()});
+    }
+  }catch(e){ show('sSetup'); $('setupErr').textContent = netError(e, 'creazione della tombola'); return; }
+  roomRef = fs.collection('rooms').doc(local.room);
+  /* i numeri estratti stanno in un documento a parte: i telefoni lo ascoltano solo se serve (risparmio letture) */
+  liveRef = roomRef.collection('presence').doc(uid);
+  try{
+    const ls = await liveRef.get(), rd = (await roomRef.get()).data() || {};
+    live = ls.exists && Array.isArray(ls.data().drawn) ? ls.data() : {drawn: rd.drawn || [], winners: rd.winners || {}, last: null};
+  }catch(e){}
+  roomRef.onSnapshot(s => { room = s.data(); renderAll(); });
+  roomRef.collection('presence').onSnapshot(qs => { presence = {}; qs.forEach(d => presence[d.id] = d.data()); renderAll(); }, () => {});
+  roomRef.collection('players').onSnapshot(qs => {
+    players = {}; qs.forEach(d => players[d.id] = d.data());
+    checkDuplicates(); renderAll();
+  });
+});
+
+/* stato di collegamento: 'on' collegato, 'idle' telefono in pausa o connessione persa, 'left' uscito */
+function pState(id){
+  const pr = presence[id]; if(!pr) return 'idle';
+  if(pr.left) return 'left';
+  const sec = pr.seen && pr.seen.seconds ? Date.now()/1000 - pr.seen.seconds : 0;
+  return sec > 300 ? 'gone' : sec > 200 ? 'idle' : 'on';
+}
+const normName = n => String(n||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+/* chi è uscito dalla partita non gioca più (né in attesa né per le vincite) */
+/* in attesa: chi ha chiuso la pagina sparisce dopo 3 minuti senza segnale.
+   In partita: giocano solo le cartelle presenti all'inizio (lista inGame), tranne chi esce. */
+const current = () => {
+  if(!room) return [];
+  const all = Object.entries(players).filter(([id,p]) => p.round === room.round && Array.isArray(p.card) && p.card.length === 27 && pState(id) !== 'left');
+  if(room.status !== 'lobby' && Array.isArray(room.inGame)) return all.filter(([id]) => room.inGame.includes(id));
+  return all.filter(([id]) => pState(id) !== 'gone');
+};
+setInterval(() => { if(room) renderAll(); }, 10000);
+
+/* two players with the same numbers: ask the later one to take a new card */
+function checkDuplicates(){
+  if(!room || room.status !== 'lobby') return;
+  /* stesso nome rientrato da un altro telefono o dopo aver chiuso la pagina: si tiene il più recente */
+  const byName = {};
+  Object.entries(players).filter(([id,p]) => p.round === room.round).sort((a,b) => (b[1].at?.seconds||0) - (a[1].at?.seconds||0)).forEach(([id,p]) => {
+    const k = normName(p.name); if(!byName[k]){ byName[k] = id; return; }
+    if(pState(id) !== 'on') roomRef.collection('players').doc(id).delete().catch(() => {});
+  });
+  const seen = {}, redo = [];
+  current().sort((a,b) => (a[1].at?.seconds||0) - (b[1].at?.seconds||0)).forEach(([id,p]) => { const k = T.cardKey(p.card); if(seen[k]) redo.push(id); else seen[k] = 1; });
+  if(redo.length && redo.some(id => !(room.redo||[]).includes(id))) roomRef.update({redo: firebase.firestore.FieldValue.arrayUnion(...redo)});
+}
+
+/* numeri estratti anche sui telefoni: 'on' sì (consigliato), 'off' solo sul maxischermo */
+if(local.phoneNums !== 'off') local.phoneNums = 'on';
+const decideLite = () => local.phoneNums === 'off';
+const PN_LABEL = {on: 'Numeri sui telefoni: sì', off: 'Numeri sui telefoni: no'};
+
+/* ---------- lobby ---------- */
+let qrFor = '';
+function renderLobby(){
+  const url = playerUrl();
+  if(qrFor !== url){ qrFor = url; $('qr').innerHTML = ''; $('url').textContent = url;
+    try{ new QRCode($('qr'), {text: url, width: 600, height: 600, colorDark: '#1d1416', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M}); }catch(e){ $('qr').textContent = 'Apri il link:'; } }
+  const list = current().sort((a,b) => (a[1].at?.seconds||0) - (b[1].at?.seconds||0));
+  $('nPlayers').textContent = list.length;
+  $('nLabel').textContent = list.length === 1 ? 'giocatore pronto' : 'giocatori pronti';
+  $('chips').innerHTML = list.map(([id,p]) => `<button class="chip${lastSeen.has(id)?'':' new'}${askKick===id?' ask':''} ${pState(id)}" data-id="${T.esc(id)}" title="${pState(id)==='on'?'Collegato':'Telefono in pausa o non collegato'}">${askKick===id?'Togliere '+T.esc(p.name)+'?':T.esc(p.name)}</button>`).join('');
+  list.forEach(([id]) => lastSeen.add(id));
+  $('start').disabled = list.length === 0;
+  { const c = local.prizeCfg; $('prizeBtn1').textContent = `Premi: ${c.Ambo}·${c.Terno}·${c.Quaterna}·${c.Cinquina}·${c.Tombola}${c.cons ? '+1' : ''}`; }
+  $('pnBtn').textContent = PN_LABEL[local.phoneNums] || PN_LABEL.on;
+  $('pnBtn').title = 'Mostra i numeri estratti anche sui telefoni dei giocatori';
+  $('musicBtn').classList.toggle('on', T.music.playing);
+  $('musicBtn').textContent = T.music.playing ? 'Musica attiva' : 'Musica';
+}
+$('chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-id]'); if(!b) return; const id = b.dataset.id;
+  if(askKick !== id){ askKick = id; renderLobby(); setTimeout(() => { if(askKick === id){ askKick = null; renderLobby(); } }, 3000); return; }
+  askKick = null; roomRef.collection('players').doc(id).delete();
+});
+$('pnBtn').addEventListener('click', () => { local.phoneNums = local.phoneNums === 'off' ? 'on' : 'off'; saveLocal(); renderLobby(); });
+$('musicBtn').addEventListener('click', () => { T.music.playing ? T.music.stop() : T.music.start(); local.music = T.music.playing; saveLocal(); renderLobby(); });
+$('start').addEventListener('click', () => {
+  T.music.stop();
+  const n = current().length;
+  const lite = decideLite(n);
+  live = {drawn: [], winners: {}, last: null}; liveRef.set(live).catch(e => toast(netError(e, 'avvio')));
+  roomRef.update({status: 'playing', drawn: [], last: null, winners: {}, lastWin: null, redo: [], players: n, lite, prizeCfg: {...local.prizeCfg}, inGame: current().map(([id]) => id)});
+  if(lite) toast('I numeri si vedono solo sul maxischermo');
+  const intro = local.sic ? 'Siete tutti pronti? Attenti! Silenzio, ca s\'estrae!' : 'Siete tutti pronti? Attenti! Silenzio, si estrae!';
+  host(intro, true, intro + ' ' + (local.sic ? SIC.start(n) : `Si comincia! Giocano ${n} cartelle. Buona fortuna a tutti!`));
+});
+/* music needs one click on the page before it can start */
+document.addEventListener('pointerdown', () => { if(local.music && room && room.status === 'lobby' && !T.music.playing){ T.music.start(); renderLobby(); } }, {once: true});
+
+/* ---------- game ---------- */
+function buildBoard(){
+  const blocks = [];
+  for(let b=0;b<6;b++){ const br = Math.floor(b/2), bc = b%2, cells = [];
+    for(let r=0;r<3;r++) for(let c=0;c<5;c++){ const n = (br*3+r)*10 + bc*5 + c + 1; cells.push(`<div class="cell" id="c${n}">${n}</div>`); }
+    blocks.push(`<div class="blk">${cells.join('')}</div>`); }
+  $('board').innerHTML = blocks.join('');
+}
+buildBoard();
+let justDrawn = false;
+function renderGame(){
+  const d = live.drawn || [], set = new Set(d), last = d[d.length-1];
+  for(let n=1;n<=90;n++) $('c'+n).className = 'cell' + (set.has(n) ? ' out' : '') + (n === last && justDrawn ? ' now' : '');
+  if(last){ $('ball').classList.remove('idle'); $('num').textContent = last; $('smo').textContent = local.smorfia ? T.SMORFIA[last] : '';
+    const em = local.smorfia ? (T.SMORFIA_EMO[last] || '') : '', e = $('emo');
+    if(e.dataset.n !== String(last) || e.dataset.on !== String(!!em)){ e.dataset.n = last; e.dataset.on = !!em; e.classList.remove('show'); e.textContent = em; e.classList.toggle('long', [...em].length > 2); if(em) setTimeout(() => e.classList.add('show'), 120); } }
+  else { $('ball').classList.add('idle'); $('num').textContent = 'Premi “Estrai”'; $('smo').textContent = ''; $('emo').classList.remove('show'); $('emo').dataset.n = ''; }
+  $('last').innerHTML = d.slice(-6).reverse().map(n => `<span>${n}</span>`).join('');
+  $('stat').textContent = `${d.length} numeri estratti · ${90 - d.length} rimasti`;
+  const w = live.winners || {}, c = pcfg();
+  $('prizes').innerHTML = T.PRIZES.map(p => { const list = w[p] || [], mx = maxFor(p, c), full = list.length >= mx;
+    const names = list.slice(-3).map(x => T.esc(x.name)).join(', ') + (list.length > 3 ? ` e altri ${list.length - 3}` : '');
+    return `<div class="prize${full ? ' full' : list.length ? ' part' : ''}"><b>${p}</b><span class="cnt">${list.length}/${mx}</span><small>${names || (mx ? 'in palio' : 'nessun premio')}</small></div>`; }).join('');
+  $('prizeBtn2').disabled = d.length > 0;
+  $('assignBtn').disabled = room.status === 'over';
+  const over = room.status === 'over';
+  $('draw').disabled = over || d.length >= 90; $('auto').disabled = over; $('undo').disabled = !d.length || over; $('repeat').disabled = !d.length;
+  $('draw').textContent = over ? 'Partita finita' : 'Estrai';
+  $('players').textContent = solo ? 'Modalità solo estrattore' : `${current().length} cartelle in gioco` + (room.lite ? ' · numeri solo sul maxischermo' : '');
+  $('voiceBtn').classList.toggle('on', local.voice); $('voiceBtn').textContent = local.voice ? 'Voce attiva' : 'Voce spenta';
+  $('smoBtn').classList.toggle('on', local.smorfia);
+  $('sicBtn').classList.toggle('on', local.sic);
+  $('every').value = String(local.every);
+}
+function renderAll(){
+  if(!room) return;
+  document.body.classList.toggle('playing', room.status !== 'lobby');
+  if(room.status === 'lobby'){ show('sLobby'); renderLobby(); }
+  else { show('sGame'); renderGame(); }
+}
+function callText(n){
+  if(local.sic){
+    let t = `${SIC.intro[T.rndInt(SIC.intro.length)]} ${n}!`;
+    if(n >= 10) t += ` ${SIC.units[Math.floor(n/10)]} e ${SIC.units[n%10]}.`;
+    if(local.smorfia) t += ' ' + (SIC.joke[n] || T.SMORFIA[n] + '.');
+    return t;
+  }
+  let t = `${IT.intro[T.rndInt(IT.intro.length)]} ${n}!`;
+  if(n >= 10) t += ` ${UNITS[Math.floor(n/10)]} e ${UNITS[n%10]}.`;
+  if(local.smorfia) t += ' ' + (IT.joke[n] || T.SMORFIA[n] + '.');
+  return t;
+}
+/* il banditore in italiano */
+const IT = {
+  intro: ['È uscito il','Attenzione, arriva il','Ecco a voi il','Occhi aperti: il','Signore e signori, il','Guardate bene, è il'],
+  joke: {1:'L\'Italia! Forza azzurri!',3:'La gatta, miao!',4:'Il maiale! Non guardate me.',13:'Sant\'Antonio, pensateci voi!',14:'L\'ubriaco! Chi si è bevuto tutto il vino?',22:'Il pazzo! Qui ci conosciamo tutti.',25:'Natale! Buon Natale a tutti!',33:'Gli anni di Cristo!',42:'Il caffè! Chi me lo offre?',45:'Il vino buono! Alla salute!',46:'I soldi! Chi li ha, se li tenga stretti.',47:'Il morto! Niente paura.',48:'Il morto che parla! Adesso sì che ho paura.',52:'La mamma! La mamma è sempre la mamma.',75:'Pulcinella!',77:'I diavoli!',82:'La tavola imbandita! È già ora di mangiare?',90:'La paura! Calma, non c\'è niente da temere!'}
+};
+let drawCount = 0;
+function speakNumber(n, repeat){
+  if(!n) return;
+  const t = callText(n);
+  const extra = !repeat && ++drawCount % 5 === 0 ? pickLine(MID_LINES) + ' ' : '';
+  host(extra + t, true);
+}
+
+let busy = false;
+async function draw(){
+  if(busy || !room || room.status !== 'playing') return;
+  const d = live.drawn || [], left = [];
+  for(let n=1;n<=90;n++) if(!d.includes(n)) left.push(n);
+  if(!left.length){ stopAuto(); return; }
+  const n = left[T.rndInt(left.length)], drawn = d.concat(n), set = new Set(drawn);
+  /* automatic check of every card in play */
+  /* controllo automatico di tutte le cartelle in gioco, con il numero massimo di premi per categoria */
+  const winners = {...(live.winners || {})}, fresh = [], c = pcfg(); let dice = null;
+  for(const p of T.PRIZES){
+    const list = winners[p] || [], rem = maxFor(p, c) - list.length; if(rem <= 0) continue;
+    const had = new Set(list.map(x => x.uid));
+    const cand = current().filter(([id,pl]) => !had.has(id) && T.score(pl.card, set).ok.includes(p)).map(([id,pl]) => ({uid: id, name: pl.name}));
+    if(!cand.length) continue;
+    let win = cand;
+    if(cand.length > rem){ const r = rollDice(cand, rem); win = r.winners; dice = {cat: p, rounds: r.rounds, winners: win, rem}; }
+    winners[p] = list.concat(win.map(g => ({uid: g.uid, name: g.name, at: drawn.length, num: n})));
+    fresh.push(p);
+  }
+  const status = (winners.Tombola || []).length >= maxFor('Tombola', c) ? 'over' : 'playing';
+  busy = true;
+  const prevLive = live;
+  try{
+    await saveLive({drawn, winners, last: {n, prizes: fresh}});
+    if(fresh.length || status !== room.status) await saveRoom({winners, status, lastWin: fresh.length ? {prizes: fresh, n, at: drawn.length} : (room.lastWin || null)});
+  }catch(e){ live = prevLive; toast(netError(e, 'estrazione')); busy = false; return; }
+  busy = false; renderGame();
+  justDrawn = true;
+  const ball = $('ball'); ball.classList.remove('pop'); void ball.offsetWidth; ball.classList.add('pop');
+  if(fresh.length){
+    stopAuto();
+    const top = fresh[fresh.length-1], entries = winners[top].filter(x => x.at === drawn.length);
+    if(dice) await showDice(dice);
+    showWin(top, entries, n, fresh, winners[top].length);
+  } else speakNumber(n);
+  if(drawn.length >= 90) stopAuto();
+}
+function showWin(prize, entries, n, all, total){
+  const c = pcfg(), names = entries.map(x => x.name), who = names.join(' e '), many = names.length > 1;
+  const firstIdx = total - entries.length, label = labelFor(prize, firstIdx, c), mx = maxFor(prize, c);
+  $('winP').textContent = label + '!';
+  $('winWho').textContent = who;
+  const ord = ORD[total] || (total + '°');
+  const left = mx - total;
+  const also = all.length > 1 ? ` Insieme a: ${all.slice(0,-1).map(p=>p.toLowerCase()).join(', ')}.` : '';
+  $('winSub').textContent = (n ? `Con il numero ${n}. ` : '') + (label === 'Tombola di consolazione' ? 'Tombola di consolazione: ultimo premio, fine partita!' : (prize === 'Tombola' ? `Tombola ${total} di ${+c.Tombola || 0}${c.cons ? ' (poi la consolazione)' : ''}` : `${prize} ${total} di ${mx}` + (left > 0 ? ` · ne restano ${left}` : ' · categoria chiusa')) + (room.status === 'over' ? ' · fine partita!' : '')) + also;
+  $('winGo').textContent = room.status === 'over' ? 'Chiudi' : 'Continua';
+  $('winOv').classList.add('show');
+  let t = (n ? callText(n) + ' ' : '');
+  if(local.sic && prize !== 'Tombola') t += SIC.win(who, prize, many);
+  else if(prize === 'Tombola') t += `${label}! ${who} ${many ? 'hanno' : 'ha'} fatto tombola! Complimenti, ${many ? 'vi prendete' : 'ti prendi'} il premio!`;
+  else t += `Fermi tutti! ${who} ${many ? 'hanno' : 'ha'} fatto ${prize}! È il ${ord} ${prize.toLowerCase()} su ${mx}. Complimenti, ${many ? 'vi prendete' : 'ti prendi'} il premio!` + (left <= 0 ? ` ${prize} finiti!` : '');
+  host(t, true);
+}
+/* ---------- dado per le vincite simultanee ---------- */
+function rollDice(cands, k){
+  const rounds = [], winners = []; let pool = cands.slice();
+  while(winners.length < k && pool.length){
+    const rolls = pool.map(c => ({...c, v: 1 + T.rndInt(6)})).sort((a,b) => b.v - a.v); rounds.push(rolls);
+    const need = k - winners.length, cut = rolls[need-1].v;
+    const above = rolls.filter(r => r.v > cut), at = rolls.filter(r => r.v === cut);
+    winners.push(...above);
+    if(at.length <= need - above.length){ winners.push(...at); break; }
+    pool = at;
+  }
+  return {winners: winners.map(w => ({uid: w.uid, name: w.name})), rounds};
+}
+const FACES = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+function showDice(d){
+  return new Promise(resolve => {
+    $('diceT').textContent = `Vincita simultanea: ${d.cat}`;
+    $('diceSub').textContent = `${d.rounds[0].length} cartelle per ${d.rem} ${d.rem > 1 ? 'premi' : 'premio'}: decide il dado, vince il numero più alto.`;
+    $('diceOk').disabled = true; $('diceOv').classList.add('show');
+    host('Vincita simultanea! Decide il dado: vince il numero più alto.', true);
+    const winIds = new Set(d.winners.map(w => w.uid)); let r = 0;
+    (function round(){
+      const rolls = d.rounds[r];
+      $('dice').innerHTML = rolls.map((x, i) => `<div class="die rolling" id="die${i}"><b>⚀</b>${T.esc(x.name)}</div>`).join('');
+      const spin = setInterval(() => rolls.forEach((x, i) => { const b = $('die' + i); if(b) b.firstChild.textContent = FACES[1 + T.rndInt(6)]; }), 90);
+      setTimeout(() => {
+        clearInterval(spin);
+        const last = r === d.rounds.length - 1;
+        rolls.forEach((x, i) => { const el = $('die' + i); el.classList.remove('rolling'); el.firstChild.textContent = FACES[x.v]; el.insertAdjacentHTML('beforeend', `<small>${x.v}</small>`); if(last) el.classList.add(winIds.has(x.uid) ? 'win' : 'out'); });
+        if(!last){ host('Parità! Si rilancia.', true); r++; setTimeout(round, 2200); }
+        else { const names = d.winners.map(w => w.name).join(' e '); host(`Vince ${names}!`, true); $('diceOk').disabled = false; $('diceOk').onclick = () => { $('diceOv').classList.remove('show'); resolve(); }; }
+      }, 1800);
+    })();
+  });
+}
+
+/* ---------- assegnazione a mano (cartelle di carta) ---------- */
+let assignCat = '';
+function openAssign(){
+  const w = live.winners || {}, c = pcfg();
+  const open = T.PRIZES.filter(p => (w[p] || []).length < maxFor(p, c));
+  if(!open.includes(assignCat)) assignCat = open[0] || '';
+  $('assignCats').innerHTML = T.PRIZES.map(p => { const k = (w[p] || []).length, mx = maxFor(p, c); return `<button class="btn${p === assignCat ? ' big' : ''}" data-cat="${p}" ${k >= mx ? 'disabled' : ''}>${p} ${k}/${mx}</button>`; }).join('');
+  $('assignGo').disabled = !assignCat;
+  $('assignOv').classList.add('show'); setTimeout(() => $('assignName').focus(), 50);
+}
+$('assignCats').addEventListener('click', e => { const b = e.target.closest('[data-cat]'); if(b){ assignCat = b.dataset.cat; openAssign(); } });
+$('assignBtn').addEventListener('click', () => { stopAuto(); openAssign(); });
+$('assignNo').addEventListener('click', () => $('assignOv').classList.remove('show'));
+async function awardManual(cat, names){
+  const d = live.drawn || [], n = d[d.length-1] || 0, w = {...(live.winners || {})}, c = pcfg();
+  const list = (w[cat] || []).slice(), rem = maxFor(cat, c) - list.length; if(rem <= 0 || !names.length) return;
+  const add = names.slice(0, rem).map(nm => ({uid: 'carta-' + Math.random().toString(36).slice(2, 9), name: nm, at: d.length, num: n, manual: true}));
+  w[cat] = list.concat(add);
+  const status = (w.Tombola || []).length >= maxFor('Tombola', c) ? 'over' : room.status;
+  await saveLive({drawn: d, winners: w, last: live.last}); await saveRoom({winners: w, status, lastWin: {prizes: [cat], n, at: d.length}});
+  renderGame(); showWin(cat, add, n, [cat], w[cat].length);
+}
+$('assignGo').addEventListener('click', () => {
+  const nm = $('assignName').value.trim().replace(/\s+/g, ' '); if(!assignCat) return;
+  $('assignOv').classList.remove('show'); $('assignName').value = '';
+  awardManual(assignCat, [nm || 'Cartella di carta']);
+});
+/* dado a mano */
+$('diceBtn').addEventListener('click', () => {
+  stopAuto(); const w = live.winners || {}, c = pcfg();
+  $('diceCat').innerHTML = T.PRIZES.map(p => `<option ${(w[p] || []).length >= maxFor(p, c) ? 'disabled' : ''}>${p}</option>`).join('');
+  const first = T.PRIZES.find(p => (w[p] || []).length < maxFor(p, c)); if(first) $('diceCat').value = first;
+  $('diceK').value = first ? Math.max(1, maxFor(first, c) - (w[first] || []).length) : 1;
+  $('diceSetOv').classList.add('show');
+});
+$('diceCat').addEventListener('change', () => { const w = live.winners || {}, p = $('diceCat').value; $('diceK').value = Math.max(1, maxFor(p) - (w[p] || []).length); });
+$('diceNo').addEventListener('click', () => $('diceSetOv').classList.remove('show'));
+$('diceGo').addEventListener('click', async () => {
+  const names = $('diceNames').value.split('\n').map(x => x.trim()).filter(Boolean);
+  const k = Math.max(1, +$('diceK').value || 1), cat = $('diceCat').value;
+  if(names.length < 2){ toast('Servono almeno due nomi'); return; }
+  $('diceSetOv').classList.remove('show');
+  const cands = names.map((nm, i) => ({uid: 'd' + i, name: nm}));
+  if(names.length <= k){ await awardManual(cat, names); return; }
+  const r = rollDice(cands, k);
+  await showDice({cat, rounds: r.rounds, winners: r.winners, rem: k});
+  $('diceNames').value = '';
+  await awardManual(cat, r.winners.map(x => x.name));
+});
+
+/* ---------- scelta dei premi prima di iniziare ---------- */
+function openPrizes(){
+  const c = local.prizeCfg;
+  $('pgrid').innerHTML = T.PRIZES.map(p => `<label>${p}<input type="number" min="0" max="50" id="pn_${p}" value="${+c[p] || 0}"></label>`).join('');
+  $('pCons').checked = !!c.cons;
+  $('prizeNote').textContent = room && room.status !== 'lobby' && (live.drawn || []).length ? 'La partita è già iniziata: i premi si possono cambiare solo prima del primo numero.' : '';
+  $('prizeOv').classList.add('show');
+}
+$('prizeBtn1').addEventListener('click', openPrizes);
+$('prizeBtn2').addEventListener('click', openPrizes);
+$('prizeNo').addEventListener('click', () => $('prizeOv').classList.remove('show'));
+$('prizeReset').addEventListener('click', () => { local.prizeCfg = {...PDEF}; saveLocal(); openPrizes(); });
+$('prizeSave').addEventListener('click', () => {
+  const c = {cons: $('pCons').checked}; T.PRIZES.forEach(p => c[p] = Math.max(0, Math.min(50, Math.round(+$('pn_' + p).value || 0))));
+  if(!c.Tombola && !c.cons) c.Tombola = 1;
+  local.prizeCfg = c; saveLocal(); $('prizeOv').classList.remove('show');
+  if(room && room.status !== 'lobby' && !(live.drawn || []).length) saveRoom({prizeCfg: {...c}});
+  renderAll();
+});
+
+function stopAuto(){ clearInterval(timer); timer = null; $('auto').classList.remove('on'); $('auto').textContent = 'Estrazione automatica'; }
+function startAuto(){ draw(); timer = setInterval(() => { if(!$('winOv').classList.contains('show')) draw(); }, local.every*1000); $('auto').classList.add('on'); $('auto').textContent = 'Ferma automatica'; }
+
+$('draw').addEventListener('click', draw);
+$('auto').addEventListener('click', () => timer ? stopAuto() : startAuto());
+$('every').addEventListener('change', e => { local.every = +e.target.value; saveLocal(); if(timer){ stopAuto(); startAuto(); } });
+$('repeat').addEventListener('click', () => { const d = live.drawn || []; speakNumber(d[d.length-1], true); });
+$('undo').addEventListener('click', () => {
+  const d = (live.drawn || []).slice(0, -1), w = {};
+  for(const [p, list] of Object.entries(live.winners || {})){ const keep = list.filter(x => x.at <= d.length); if(keep.length) w[p] = keep; }
+  justDrawn = false; saveLive({drawn: d, winners: w, last: null}).catch(() => {});
+  saveRoom({winners: w, status: 'playing'}); renderGame();
+});
+/* scelta della voce: si ricorda quella scelta su questo computer */
+function fillVoices(){
+  const v = T.voices(), sel = $('voiceSel'); if(!sel) return;
+  sel.innerHTML = v.length ? v.map(x => `<option value="${T.esc(x.name)}">${T.esc(x.name.replace(/^Microsoft /,'').replace(/ - Italian \(Italy\)/,'').replace(/\(Italy\)/,''))}${/natural|online|neural/i.test(x.name) ? ' ★' : ''}</option>`).join('') : '<option>Voce del computer</option>';
+  sel.value = T.voiceName();
+}
+T.onVoices = fillVoices;
+if(local.voiceName) T.setVoice(local.voiceName);
+fillVoices();
+$('voiceSel').addEventListener('change', e => { T.setVoice(e.target.value); local.voiceName = e.target.value; saveLocal(); host('Ciao! Io sono Turiddu, e questa è la mia nuova voce.', true); });
+$('voiceTest').addEventListener('click', () => host('Attenzione, arriva il 42! quattro e due. Il caffè! Chi me lo offre?', true));
+$('voiceBtn').addEventListener('click', () => { local.voice = !local.voice; if(!local.voice) try{ speechSynthesis.cancel(); }catch(e){} saveLocal(); renderGame(); });
+$('smoBtn').addEventListener('click', () => { local.smorfia = !local.smorfia; saveLocal(); renderGame(); });
+$('sicBtn').addEventListener('click', () => { local.sic = !local.sic; saveLocal(); renderGame(); });
+$('winGo').addEventListener('click', () => $('winOv').classList.remove('show'));
+$('newBtn').addEventListener('click', () => $('newOv').classList.add('show'));
+$('newNo').addEventListener('click', () => $('newOv').classList.remove('show'));
+$('newYes').addEventListener('click', () => {
+  stopAuto(); justDrawn = false; lastSeen = new Set();
+  if(solo){ live = {drawn: [], winners: {}, last: null}; saveRoom({status: 'playing', round: (room.round || 1) + 1, winners: {}, lastWin: null, prizeCfg: {...local.prizeCfg}}); persistSolo(); $('newOv').classList.remove('show'); $('winOv').classList.remove('show'); renderAll(); return; }
+  live = {drawn: [], winners: {}, last: null}; liveRef.set(live).catch(() => {});
+  roomRef.update({status: 'lobby', round: (room.round || 1) + 1, drawn: [], winners: {}, lastWin: null, redo: [], last: null, inGame: null, lite: false});
+  $('newOv').classList.remove('show'); $('winOv').classList.remove('show');
+  if(local.music){ T.music.start(); }
+});
+const fsToggle = () => { try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} };
+$('fs1').addEventListener('click', fsToggle); $('fs2').addEventListener('click', fsToggle);
+document.addEventListener('keydown', e => {
+  if(e.code === 'Space' && !/INPUT|SELECT|BUTTON/.test(e.target.tagName)){ e.preventDefault();
+    if($('winOv').classList.contains('show')) $('winOv').classList.remove('show'); else if(room && room.status === 'playing') draw(); }
+});
+}
+</script>
+</body>
+</html>

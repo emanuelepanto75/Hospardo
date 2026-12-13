@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.17.0",
+    "date": "2026-12-13",
+    "title": "Tombola senza Firebase",
+    "items": [
+      "La Tombola di Natale si collega direttamente al server Hospardo: niente più Firebase, Firestore e Netlify, e nessun limite giornaliero di letture",
+      "Il gioco è nella cartella del sito (site/giochi/tombola) e si aggiorna insieme all'agenda; dalla cartella TOMBOLA_DIR si legge solo il logo",
+      "Numeri estratti in tempo reale sui telefoni; se il server si riavvia durante la partita tabellone e telefoni si ricollegano da soli e si riprende da dove si era",
+      "Se un'estrazione non riesce il tabellone spiega il motivo e il numero non viene perso"
+    ]
+  },
+  {
     "version": "1.16.0",
     "date": "2026-12-13",
     "title": "Sezione Giochi sul sito",
