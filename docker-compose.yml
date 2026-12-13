@@ -68,6 +68,8 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./site:/srv/sito:ro
+      # cartella della tombola (hospardo.it/giochi/tombola/): TOMBOLA_DIR nel file .env, es. C:/progetti/Tombola
+      - ${TOMBOLA_DIR:-./giochi/tombola-assente}:/srv/tombola:ro
       - caddy_data:/data
       - caddy_config:/config
 

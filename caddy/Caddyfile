@@ -35,9 +35,16 @@
 	handle @agenda_pubblica {
 		reverse_proxy app:4100
 	}
+	# giochi: la tombola è letta dalla sua cartella sul server (TOMBOLA_DIR nel file .env)
+	redir /giochi/tombola /giochi/tombola/ permanent
+	handle_path /giochi/tombola/* {
+		root * /srv/tombola
+		try_files {path} {path}/index.html /index.html
+		file_server
+	}
 	handle {
 		root * /srv/sito
-		try_files {path} /index.html
+		try_files {path} {path}/index.html /index.html
 		file_server
 	}
 }

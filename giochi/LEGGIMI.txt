@@ -1,0 +1,1 @@
+Pagina mostrata su /giochi/tombola/ finché TOMBOLA_DIR non indica la cartella vera della tombola.

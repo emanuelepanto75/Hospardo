@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.16.0",
+    "date": "2026-12-13",
+    "title": "Sezione Giochi sul sito",
+    "items": [
+      "Nuova pagina hospardo.it/giochi/ con la Tombola di Natale (hospardo.it/giochi/tombola/), letta dalla cartella del server indicata in TOMBOLA_DIR",
+      "Link «Giochi» nel menu e in fondo al sito"
+    ]
+  },
+  {
     "version": "1.15.5",
     "date": "2026-12-10",
     "title": "Agenda: colori degli studi e ricerca paziente",
