@@ -10,6 +10,7 @@ const { locationLine } = require('../lib/locations');
 const config = require('../lib/config');
 const { DateTime, TZ, hmToMin, localToDate, dayBounds } = require('../lib/time');
 const { sendMail } = require('./mailer');
+const { icsEscape, icsDate, fold } = require('../lib/ics');
 
 const STATUS_LABEL = {
   PRENOTATO: 'Prenotato', CONFERMATO: 'Confermato', IN_ATTESA: "In sala d'attesa",
@@ -191,20 +192,6 @@ async function buildXlsx(data) {
 }
 
 // ---------------------------------------------------------------- Calendario .ics
-
-const icsEscape = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
-const icsDate = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-/** Righe ICS lunghe al massimo 75 byte (RFC 5545) */
-function fold(line) {
-  const out = [];
-  let cur = '';
-  for (const ch of line) {
-    if (Buffer.byteLength(cur + ch) > (out.length ? 74 : 75)) { out.push(cur); cur = ''; }
-    cur += ch;
-  }
-  out.push(cur);
-  return out.join('\r\n ');
-}
 
 function buildIcs(data) {
   const host = (() => { try { return new URL(config.frontendUrl).hostname; } catch { return 'hospardo'; } })();

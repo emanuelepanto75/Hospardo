@@ -14,6 +14,7 @@ const { sendRequestReceived, sendStudioAlert, sendCancellationAlert, sendDoctorC
 const { effective } = require('../services/catalog');
 const { DateTime, TZ } = require('../lib/time');
 const { rateLimit } = require('../lib/rateLimit');
+const { buildPatientIcs, googleCalendarUrl, calendarUrl } = require('../lib/ics');
 
 router.get('/info', (req, res) => res.json({ clinic: config.clinic, maxDaysAhead: config.onlineMaxDaysAhead }));
 
@@ -208,6 +209,7 @@ const publicView = (a, extra = {}) => {
     minHours: config.cancelMinHours,
     pendingMove: extra.pendingMove || null,
     cancelledByPatient: a.cancelledByPatient,
+    calendar: active ? { ics: calendarUrl(a), google: googleCalendarUrl(a) } : null,
     clinic: config.clinic,
   };
 };
@@ -219,6 +221,16 @@ async function pendingMoveOf(appt) {
 const viewOf = async (appt) => publicView(appt, { pendingMove: await pendingMoveOf(appt) });
 
 router.get('/appointment/:token', ah(async (req, res) => res.json(await viewOf(await byToken(req.params.token)))));
+
+// aggiungi al calendario: il telefono apre il file e propone di salvare l'evento (con promemoria il giorno prima)
+router.get('/appointment/:token/calendario.ics', ah(async (req, res) => {
+  const appt = await byToken(req.params.token);
+  res.set({
+    'Content-Type': 'text/calendar; charset=utf-8',
+    'Content-Disposition': 'inline; filename="appuntamento.ics"',
+    'Cache-Control': 'no-store',
+  }).send(buildPatientIcs(appt));
+}));
 
 router.post('/appointment/:token/cancel', rateLimit({ max: 20, windowMs: 60 * 60 * 1000 }), ah(async (req, res) => {
   const { reason } = z.object({ reason: z.preprocess(emptyToUndef, z.string().trim().max(300).optional()) }).parse(req.body || {});

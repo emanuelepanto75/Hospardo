@@ -9,6 +9,7 @@ const { normalizePhone } = require('../lib/phone');
 const { sendMail } = require('./mailer');
 const { sendWhatsapp, whatsappEnabled } = require('./whatsapp');
 const { locationInfo } = require('../lib/locations');
+const { buildPatientIcs, googleCalendarUrl, calendarUrl } = require('../lib/ics');
 
 const KINDS = ['CONFERMA', 'PROMEMORIA', 'ANNULLAMENTO', 'SPOSTAMENTO'];
 
@@ -29,6 +30,9 @@ function details(appt) {
     doctor: [appt.doctor.title, appt.doctor.firstName, appt.doctor.lastName].filter(Boolean).join(' '),
     when: formatLocal(appt.start),
     manageUrl: `${config.publicUrl}/appuntamento/${appt.manageToken}`,
+    // aggiungi al calendario: file .ics (telefono, Outlook, Apple) e Google Calendar
+    calendarUrl: calendarUrl(appt),
+    googleUrl: googleCalendarUrl(appt),
     // studio dell'appuntamento (nome, indirizzo, telefono, indicazioni)
     place: locationInfo(appt.location),
   };
@@ -39,6 +43,8 @@ function buildEmail(appt, kind) {
   const t = TEXTS[kind];
   const intro = t.intro;
   const showLink = kind !== 'ANNULLAMENTO';
+  // conferma e spostamento: il file del calendario anche in allegato
+  const withIcs = kind === 'CONFERMA' || kind === 'SPOSTAMENTO';
   const text = [
     `Gentile ${d.patient},`,
     intro,
@@ -50,6 +56,7 @@ function buildEmail(appt, kind) {
     d.place.address ? `Indirizzo: ${d.place.address}` : null,
     d.place.notes && kind !== 'ANNULLAMENTO' ? `Come arrivare: ${d.place.notes}` : null,
     '',
+    showLink ? `Aggiungi al calendario: ${d.calendarUrl}` : null,
     showLink ? `Per visualizzare, spostare o annullare l'appuntamento: ${d.manageUrl}` : null,
     d.place.phone ? `Per informazioni: ${d.place.phone}` : null,
     '',
@@ -66,11 +73,17 @@ function buildEmail(appt, kind) {
       ${d.place.notes && kind !== 'ANNULLAMENTO' ? row('Come arrivare', d.place.notes) : ''}
     </table>
     ${d.place.address && kind !== 'ANNULLAMENTO' ? `<p><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.place.address)}" style="color:#0e7490">Apri l'indirizzo sulla mappa</a></p>` : ''}
+    ${showLink ? `<p style="margin:14px 0">
+      <a href="${esc(d.calendarUrl)}" style="display:inline-block;background:#0e7490;color:#fff;text-decoration:none;padding:9px 14px;border-radius:8px;font-weight:bold;margin:0 6px 6px 0">📅 Aggiungi al calendario</a>
+      <a href="${esc(d.googleUrl)}" style="display:inline-block;border:1px solid #0e7490;color:#0e7490;text-decoration:none;padding:8px 14px;border-radius:8px;font-weight:bold;margin:0 6px 6px 0">Google Calendar</a></p>` : ''}
     ${showLink ? `<p><a href="${esc(d.manageUrl)}" style="color:#0e7490">Visualizza, sposta o annulla l'appuntamento</a></p>` : ''}
     ${d.place.phone ? `<p style="color:#6b7280">Per informazioni: ${esc(d.place.phone)}</p>` : ''}
     <p>${esc(config.clinic.name)}</p></div>`;
 
-  return { subject: `${t.subject} – ${config.clinic.name}`, text, html };
+  const attachments = withIcs
+    ? [{ filename: 'appuntamento.ics', content: buildPatientIcs(appt), contentType: 'text/calendar; charset=utf-8; method=PUBLISH' }]
+    : undefined;
+  return { subject: `${t.subject} – ${config.clinic.name}`, text, html, attachments };
 }
 
 /** Parametri del modello WhatsApp e testo di anteprima (usato quando il canale è simulato) */
@@ -96,6 +109,7 @@ function buildWhatsappText(appt, kind) {
     `📅 ${d.when}`,
     `🩺 ${d.service} – ${d.doctor}`,
     d.place.address && kind !== 'ANNULLAMENTO' ? `📍 ${[d.place.name !== config.clinic.name ? d.place.name : null, d.place.address].filter(Boolean).join(', ')}` : null,
+    kind === 'CONFERMA' || kind === 'SPOSTAMENTO' ? `\nPer aggiungerlo al calendario del telefono: ${d.calendarUrl}` : null,
     '',
     kind === 'ANNULLAMENTO'
       ? `Per prenotare di nuovo può rispondere a questo messaggio${d.place.phone ? ` o chiamare lo ${d.place.phone}` : ''}.`

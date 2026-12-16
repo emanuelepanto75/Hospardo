@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.18.0",
+    "date": "2026-12-16",
+    "title": "Appuntamento nel calendario del paziente",
+    "items": [
+      "Nella pagina dell'appuntamento (link nei messaggi) i pulsanti «Aggiungi al calendario» e «Google Calendar»: data, ora, prestazione, medico e indirizzo già compilati, con promemoria il giorno prima",
+      "Email di conferma e di spostamento: pulsanti per il calendario e file del calendario in allegato",
+      "Messaggio WhatsApp di conferma e di spostamento: link per aggiungere l'appuntamento al calendario del telefono",
+      "Se l'appuntamento viene spostato, aggiungendo di nuovo il file il calendario aggiorna l'evento esistente invece di crearne un secondo"
+    ]
+  },
+  {
     "version": "1.17.1",
     "date": "2026-12-16",
     "title": "Tombola: fino a 500 giocatori",

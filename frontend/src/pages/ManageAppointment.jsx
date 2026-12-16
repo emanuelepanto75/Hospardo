@@ -38,6 +38,13 @@ export default function ManageAppointment() {
             </p>
           )}
 
+          {a.calendar && !mode && (
+            <div className="row" style={{ marginTop: 8 }}>
+              <a className="btn" href={a.calendar.ics}>📅 Aggiungi al calendario</a>
+              <a className="btn" href={a.calendar.google} target="_blank" rel="noreferrer">Google Calendar</a>
+            </div>
+          )}
+
           {done && <div className="notice">{done}</div>}
           {a.pendingMove && (
             <div className="notice">
