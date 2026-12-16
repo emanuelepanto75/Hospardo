@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.17.1",
+    "date": "2026-12-16",
+    "title": "Tombola: fino a 500 giocatori",
+    "items": [
+      "Fino a 500 giocatori per tombola (provato con 500 telefoni collegati insieme: ogni numero arriva a tutti in meno di un decimo di secondo)",
+      "Corretto: con la tombola al completo il tabellone non riusciva più a estrarre",
+      "Chi arriva quando la tombola è al completo vede un messaggio chiaro sul telefono"
+    ]
+  },
+  {
     "version": "1.17.0",
     "date": "2026-12-13",
     "title": "Tombola senza Firebase",

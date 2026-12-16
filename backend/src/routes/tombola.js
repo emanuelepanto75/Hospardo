@@ -14,7 +14,8 @@ const router = express.Router();
 const ROOM_RE = /^[a-z0-9]{4,20}$/;
 const ID_RE = /^[A-Za-z0-9_-]{6,40}$/;
 const MAX_ROOMS = 100;
-const MAX_DOCS_PER_ROOM = 600;       // giocatori + presenze per stanza
+const MAX_PLAYERS = 500;             // cartelle per tombola
+const MAX_PRESENCE = MAX_PLAYERS + 50; // telefoni collegati (anche chi rientra) + tabellone
 const MAX_BIG_DOC = 16 * 1024;       // stanza e numeri estratti dal tabellone
 const MAX_SMALL_DOC = 2 * 1024;      // cartella o presenza di un telefono
 const ROOM_TTL_MS = 3 * 24 * 3600 * 1000; // stanze non usate da 3 giorni: cancellate
@@ -150,7 +151,10 @@ function write(uid, op, p, data) {
     } else if (id !== uid || !validPlayer(next, r.doc)) {
       throw deny('La partita è già iniziata oppure la cartella non è valida');
     }
-    if (!old && next && r.presence.size + r.players.size >= MAX_DOCS_PER_ROOM) throw new TErr(429, 'resource-exhausted', 'Troppi giocatori in questa tombola');
+    // il tabellone ha sempre posto: i numeri estratti stanno nella sua presenza
+    if (!old && next && id !== r.doc.host && r[coll].size >= (coll === 'players' ? MAX_PLAYERS : MAX_PRESENCE)) {
+      throw new TErr(429, 'resource-exhausted', 'Tombola al completo: massimo ' + MAX_PLAYERS + ' giocatori');
+    }
     if (next) r[coll].set(id, next); else r[coll].delete(id);
   }
   r.touched = Date.now();

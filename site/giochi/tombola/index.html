@@ -182,7 +182,7 @@ async function join(name, auto){
   try{
     await myRef.set({name, key: normName(name), card: T.newCard(), round: room.round, at: firebase.firestore.FieldValue.serverTimestamp()});
     me.name = name; me.joined = room.round; me.marks = {}; save(); leftGame = false; beat();
-  }catch(e){ $('joinNote').textContent = 'Non sono riuscito a darti la cartella: la partita potrebbe essere già iniziata. Riprova.'; }
+  }catch(e){ $('joinNote').textContent = e && e.code === 'resource-exhausted' ? 'La tombola è al completo: non ci sono più cartelle disponibili.' : e && e.code === 'unavailable' ? 'Connessione assente: controlla internet e riprova.' : 'Non sono riuscito a darti la cartella: la partita potrebbe essere già iniziata. Riprova.'; }
   writing = false;
 }
 $('vJoin').addEventListener('submit', e => { e.preventDefault(); const n = $('nameIn').value.trim().replace(/\s+/g, ' '); if(n) join(n); });
