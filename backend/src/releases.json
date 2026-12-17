@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.19.0",
+    "date": "2026-12-17",
+    "title": "Medici, eccezioni e ferie più ordinati",
+    "items": [
+      "Medici e orari: i medici non attivi sono nascosti; la spunta «mostra non attivi» li fa vedere (la scelta resta ricordata)",
+      "Eccezioni all'orario e Ferie e assenze: si vedono solo quelle di oggi e future; la spunta «mostra passate» fa vedere anche le vecchie",
+      "Eccezioni e ferie si possono modificare (pulsante «Modifica»), non solo eliminare"
+    ]
+  },
+  {
     "version": "1.18.0",
     "date": "2026-12-16",
     "title": "Appuntamento nel calendario del paziente",

@@ -449,3 +449,4 @@ div.doctor-add input { border-radius: 99px; padding: 5px 12px; font-size: .88rem
 .quick-search .ac-list { min-width: 340px; }
 .swatch-loc { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: middle; margin-right: 3px; }
 @media (max-width: 860px) { .quick-search { width: 100%; } }
+.table tr.selected td { background: #e0f2f7; }

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, errorMessage } from '../lib/api';
 import { useApi } from '../lib/useApi';
+import { usePref } from '../lib/usePref';
 import { useAuth } from '../lib/auth';
 import { DateTime, WEEKDAYS, fmtDateTime, euro } from '../lib/time';
 import { doctorName, groupByCategory, isAdmin as isAdminUser } from '../lib/constants';
@@ -204,10 +205,21 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
   const locName = (id) => locs.find((l) => l.id === id)?.name;
   const [msg, setMsg] = useState(null);
   const [saving, setSaving] = useState(false);
-  const load = () => api(`/doctors/${doctor.id}/exceptions`).then(setItems);
-  useEffect(() => { load(); }, [doctor.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [showPast, setShowPast] = usePref('eccezioni-passate', false);
+  const [editing, setEditing] = useState(null); // data dell'eccezione in modifica
+  const formRef = useRef(null);
+  const load = () => api(`/doctors/${doctor.id}/exceptions`, { query: { from: showPast ? '2000-01-01' : today } }).then(setItems);
+  useEffect(() => { load(); }, [doctor.id, showPast]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const byDate = (items || []).reduce((m, e) => { (m[e.date.slice(0, 10)] ||= []).push(e); return m; }, {});
+  const blank = () => ({ from: today, to: today, days: [1, 2, 3, 4, 5, 6], blocks: weeklyFor(today), note: '', locationId: '' });
+  function startEdit(d) {
+    const rows = byDate[d];
+    setEditing(d); setMsg(null);
+    setF({ from: d, to: d, days: [1, 2, 3, 4, 5, 6], blocks: rows.map(({ startTime, endTime }) => ({ startTime, endTime })), note: rows[0].note || '', locationId: rows[0].locationId ? String(rows[0].locationId) : '' });
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+  }
+  const cancelEdit = () => { setEditing(null); setF(blank()); };
   const dates = [];
   for (let d = DateTime.fromISO(f.from); f.to && d <= DateTime.fromISO(f.to) && dates.length < 62; d = d.plus({ days: 1 })) {
     if (f.from === f.to || f.days.includes(d.weekday)) dates.push(d.toISODate());
@@ -225,6 +237,9 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
         const r = await api(`/doctors/${doctor.id}/exceptions/${d}`, { method: 'PUT', body: { blocks: f.blocks, note: f.note || null, locationId: f.locationId ? Number(f.locationId) : null } });
         outside += r.outsideAppointments;
       }
+      // modifica con data cambiata: il giorno di prima torna all'orario settimanale
+      if (editing && !dates.includes(editing)) await api(`/doctors/${doctor.id}/exceptions/${editing}`, { method: 'DELETE' });
+      if (editing) { setEditing(null); setF(blank()); }
       setMsg(outside
         ? { ok: false, text: `Orario salvato per ${dates.length} giorni. Attenzione: ${outside} appuntamenti restano fuori dal nuovo orario.` }
         : { ok: true, text: `Orario salvato per ${dates.length} ${dates.length === 1 ? 'giorno' : 'giorni'}` });
@@ -234,30 +249,38 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
   async function remove(date) {
     if (!window.confirm(`Togliere l'eccezione del ${DateTime.fromISO(date).toFormat('d LLLL')}? Torna valido l'orario settimanale.`)) return;
     await api(`/doctors/${doctor.id}/exceptions/${date}`, { method: 'DELETE' });
+    if (editing === date) cancelEdit();
     load(); onSaved?.();
   }
 
   return (
     <div className="card form">
-      <h2>Eccezioni all'orario</h2>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2>Eccezioni all'orario</h2>
+        <label className="check small"><input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> mostra passate</label>
+      </div>
       <p className="muted small" style={{ marginTop: -8 }}>Giorni in cui il medico è disponibile con orari diversi da quelli settimanali (es. una settimana con orario diverso, un sabato in più). In quei giorni valgono solo le fasce indicate qui.</p>
-      {items && Object.keys(byDate).length === 0 && <p className="muted small">Nessuna eccezione.</p>}
+      {items && Object.keys(byDate).length === 0 && <p className="muted small">{showPast ? 'Nessuna eccezione.' : 'Nessuna eccezione da oggi in poi.'}</p>}
       {items && Object.keys(byDate).length > 0 && (
         <table className="table">
           <tbody>
             {Object.entries(byDate).map(([d, rows]) => (
-              <tr key={d} className={d < today ? 'inactive' : ''}>
+              <tr key={d} className={`${d < today ? 'inactive' : ''} ${editing === d ? 'selected' : ''}`}>
                 <td className="nowrap">{DateTime.fromISO(d).toFormat('cccc d LLLL yyyy')}</td>
                 <td>{rows.map((r) => `${r.startTime}–${r.endTime}`).join(', ')}</td>
                 <td className="muted small">{[locs.length > 1 && rows[0].locationId ? locName(rows[0].locationId) : null, rows[0].note].filter(Boolean).join(' · ')}</td>
-                <td className="right">{!readOnly && <button className="btn btn-ghost btn-sm" onClick={() => remove(d)}>Elimina</button>}</td>
+                <td className="right nowrap">{!readOnly && <>
+                  <button className="btn btn-ghost btn-sm" onClick={() => startEdit(d)}>Modifica</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => remove(d)}>Elimina</button>
+                </>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {!readOnly && (
-        <form onSubmit={save} className="exception-form">
+        <form onSubmit={save} className="exception-form" ref={formRef}>
+          {editing && <p className="small" style={{ margin: 0 }}><b>Modifica dell'eccezione di {DateTime.fromISO(editing).toFormat('cccc d LLLL yyyy')}</b></p>}
           <div className="timeoff-form">
             <label>Dal<input type="date" required value={f.from} onChange={(e) => setF({ ...f, from: e.target.value, to: f.to < e.target.value ? e.target.value : f.to, blocks: weeklyFor(e.target.value) })} /></label>
             <label>Al<input type="date" required value={f.to} min={f.from} onChange={(e) => setF({ ...f, to: e.target.value })} /></label>
@@ -292,8 +315,9 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
             <button type="button" className="btn btn-sm" onClick={() => setF({ ...f, blocks: [...f.blocks, { startTime: '15:00', endTime: '19:00' }] })}>+ Fascia</button>
           </div>
           <div className="row-end">
-            <span className="muted small" style={{ marginRight: 'auto' }}>{dates.length} {dates.length === 1 ? 'giorno' : 'giorni'}{dates.some((d) => byDate[d]) ? ' (sostituisce le eccezioni già presenti)' : ''}</span>
-            <button className="btn" disabled={saving}>Salva eccezione</button>
+            <span className="muted small" style={{ marginRight: 'auto' }}>{dates.length} {dates.length === 1 ? 'giorno' : 'giorni'}{dates.some((d) => byDate[d] && d !== editing) ? ' (sostituisce le eccezioni già presenti)' : ''}</span>
+            {editing && <button type="button" className="btn btn-ghost" onClick={cancelEdit}>Annulla</button>}
+            <button className={editing ? 'btn btn-primary' : 'btn'} disabled={saving}>{editing ? 'Salva modifiche' : 'Salva eccezione'}</button>
           </div>
         </form>
       )}
@@ -305,17 +329,30 @@ function ExceptionsEditor({ doctor, readOnly, onSaved }) {
 function TimeOffEditor({ doctorId, readOnly }) {
   const [items, setItems] = useState(null);
   const today = DateTime.now().toISODate();
-  const [f, setF] = useState({ startDate: today, startTime: '00:00', endDate: today, endTime: '23:59', reason: '' });
+  const blank = () => ({ startDate: today, startTime: '00:00', endDate: today, endTime: '23:59', reason: '' });
+  const [f, setF] = useState(blank);
   const [msg, setMsg] = useState(null);
-  const load = () => api(`/doctors/${doctorId}/time-off`).then(setItems);
-  useEffect(() => { load(); }, [doctorId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [showPast, setShowPast] = usePref('ferie-passate', false);
+  const [editing, setEditing] = useState(null); // id dell'assenza in modifica
+  const formRef = useRef(null);
+  const load = () => api(`/doctors/${doctorId}/time-off`, { query: { from: showPast ? '2000-01-01' : new Date().toISOString() } }).then(setItems);
+  useEffect(() => { load(); }, [doctorId, showPast]); // eslint-disable-line react-hooks/exhaustive-deps
+  const now = new Date().toISOString();
+
+  function startEdit(t) {
+    const s0 = DateTime.fromISO(t.start), e0 = DateTime.fromISO(t.end);
+    setEditing(t.id); setMsg(null);
+    setF({ startDate: s0.toISODate(), startTime: s0.toFormat('HH:mm'), endDate: e0.toISODate(), endTime: e0.toFormat('HH:mm'), reason: t.reason || '' });
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0);
+  }
+  const cancelEdit = () => { setEditing(null); setF(blank()); };
 
   async function add(e) {
     e.preventDefault();
     setMsg(null);
     try {
-      const r = await api(`/doctors/${doctorId}/time-off`, {
-        method: 'POST',
+      const r = await api(editing ? `/doctors/${doctorId}/time-off/${editing}` : `/doctors/${doctorId}/time-off`, {
+        method: editing ? 'PUT' : 'POST',
         body: {
           start: DateTime.fromISO(`${f.startDate}T${f.startTime}`).toUTC().toISO(),
           end: DateTime.fromISO(`${f.endDate}T${f.endTime}`).toUTC().toISO(),
@@ -324,42 +361,54 @@ function TimeOffEditor({ doctorId, readOnly }) {
       });
       setMsg(r.conflictingAppointments
         ? { ok: false, text: `Assenza salvata. Attenzione: ci sono ${r.conflictingAppointments} appuntamenti già fissati nel periodo, da spostare o annullare.` }
-        : { ok: true, text: 'Assenza salvata' });
+        : { ok: true, text: editing ? 'Modifiche salvate' : 'Assenza salvata' });
+      if (editing) cancelEdit();
       load();
     } catch (e2) { setMsg({ ok: false, text: errorMessage(e2) }); }
   }
   async function remove(tid) {
     if (!window.confirm('Eliminare questa assenza?')) return;
     await api(`/doctors/${doctorId}/time-off/${tid}`, { method: 'DELETE' });
+    if (editing === tid) cancelEdit();
     load();
   }
 
   return (
     <div className="card form">
-      <h2>Ferie e assenze</h2>
-      {items && items.length === 0 && <p className="muted small">Nessuna assenza programmata.</p>}
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <h2>Ferie e assenze</h2>
+        <label className="check small"><input type="checkbox" checked={showPast} onChange={(e) => setShowPast(e.target.checked)} /> mostra passate</label>
+      </div>
+      {items && items.length === 0 && <p className="muted small">{showPast ? 'Nessuna assenza.' : 'Nessuna assenza programmata.'}</p>}
       {items && items.length > 0 && (
         <table className="table">
           <tbody>
             {items.map((t) => (
-              <tr key={t.id}>
+              <tr key={t.id} className={`${t.end < now ? 'inactive' : ''} ${editing === t.id ? 'selected' : ''}`}>
                 <td>{fmtDateTime(t.start)} → {fmtDateTime(t.end)}</td>
                 <td>{t.reason}</td>
-                <td className="right">{!readOnly && <button className="btn btn-ghost btn-sm" onClick={() => remove(t.id)}>Elimina</button>}</td>
+                <td className="right nowrap">{!readOnly && <>
+                  <button className="btn btn-ghost btn-sm" onClick={() => startEdit(t)}>Modifica</button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => remove(t.id)}>Elimina</button>
+                </>}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {!readOnly && (
-        <form onSubmit={add} className="timeoff-form">
+        <>
+        {editing && <p className="small" style={{ margin: '8px 0 0' }}><b>Modifica dell'assenza</b></p>}
+        <form onSubmit={add} className="timeoff-form" ref={formRef}>
           <label>Dal<input type="date" required value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value, endDate: f.endDate < e.target.value ? e.target.value : f.endDate })} /></label>
           <label>ore<input type="time" value={f.startTime} onChange={(e) => setF({ ...f, startTime: e.target.value })} /></label>
           <label>Al<input type="date" required value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></label>
           <label>ore<input type="time" value={f.endTime} onChange={(e) => setF({ ...f, endTime: e.target.value })} /></label>
           <label className="grow">Motivo<input placeholder="Ferie, congresso…" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></label>
-          <button className="btn">Aggiungi</button>
+          {editing && <button type="button" className="btn btn-ghost" onClick={cancelEdit}>Annulla</button>}
+          <button className={editing ? 'btn btn-primary' : 'btn'}>{editing ? 'Salva modifiche' : 'Aggiungi'}</button>
         </form>
+        </>
       )}
       {msg && <div className={msg.ok ? 'notice' : 'alert'}>{msg.text}</div>}
     </div>

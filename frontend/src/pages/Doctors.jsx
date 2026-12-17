@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePref } from '../lib/usePref';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApi } from '../lib/useApi';
 import { useAuth } from '../lib/auth';
@@ -10,18 +11,21 @@ export default function Doctors() {
   const { data: doctors } = useApi('/doctors');
   const nav = useNavigate();
   const [showArchived, setShowArchived] = useState(false);
+  const [showInactive, setShowInactive] = usePref('medici-non-attivi', false);
   const archivedCount = (doctors || []).filter((d) => d.archivedAt).length;
-  const list = (doctors || []).filter((d) => showArchived || !d.archivedAt);
+  const inactiveCount = (doctors || []).filter((d) => !d.archivedAt && !d.active).length;
+  const list = (doctors || []).filter((d) => (d.archivedAt ? showArchived : d.active || showInactive));
   return (
     <div className="page">
       <div className="page-head">
         <h1>Medici e orari</h1>
         <div className="row">
+          {inactiveCount > 0 && <label className="check small"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> mostra non attivi ({inactiveCount})</label>}
           {archivedCount > 0 && <label className="check small"><input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> mostra archiviati ({archivedCount})</label>}
           {isAdmin(user) && <button className="btn btn-primary" onClick={() => nav('/medici/nuovo')}>+ Nuovo medico</button>}
         </div>
       </div>
-      {!doctors ? <p className="muted">Caricamento…</p> : list.length === 0 ? <div className="empty">Nessun medico inserito.</div> : (
+      {!doctors ? <p className="muted">Caricamento…</p> : list.length === 0 ? <div className="empty">{doctors.length ? 'Nessun medico attivo: spunta «mostra non attivi» per vedere gli altri.' : 'Nessun medico inserito.'}</div> : (
         <div className="doctor-cards">
           {list.map((d) => (
             <Link key={d.id} to={`/medici/${d.id}`} className={`card doctor-card ${d.active ? '' : 'inactive'}`} style={{ borderLeftColor: d.color }}>

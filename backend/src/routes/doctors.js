@@ -289,7 +289,8 @@ const timeOffSchema = z.object({
 
 router.get('/:id/time-off', ah(async (req, res) => {
   const doctorId = Number(req.params.id);
-  const from = req.query.from ? new Date(req.query.from) : new Date(Date.now() - 30 * 86400000);
+  const asked = req.query.from ? new Date(String(req.query.from)) : null;
+  const from = asked && !Number.isNaN(asked.getTime()) ? asked : new Date(Date.now() - 30 * 86400000);
   const items = await prisma.timeOff.findMany({ where: { doctorId, end: { gte: from } }, orderBy: { start: 'asc' } });
   res.json(items);
 }));
@@ -304,6 +305,20 @@ router.post('/:id/time-off', ah(async (req, res) => {
     where: { doctorId, status: { in: ['PRENOTATO', 'CONFERMATO'] }, start: { lt: data.end }, end: { gt: data.start } },
   });
   res.status(201).json({ ...item, conflictingAppointments: conflicts });
+}));
+
+/** Modifica di un'assenza (date, orari, motivo) */
+router.put('/:id/time-off/:timeOffId', ah(async (req, res) => {
+  const doctorId = Number(req.params.id);
+  if (!canManageDoctor(req.user, doctorId)) throw new HttpError(403, 'Permessi insufficienti');
+  const data = timeOffSchema.parse(req.body);
+  const r = await prisma.timeOff.updateMany({ where: { id: Number(req.params.timeOffId), doctorId }, data });
+  if (!r.count) throw new HttpError(404, 'Assenza non trovata');
+  const item = await prisma.timeOff.findUnique({ where: { id: Number(req.params.timeOffId) } });
+  const conflicts = await prisma.appointment.count({
+    where: { doctorId, status: { in: ['PRENOTATO', 'CONFERMATO'] }, start: { lt: data.end }, end: { gt: data.start } },
+  });
+  res.json({ ...item, conflictingAppointments: conflicts });
 }));
 
 router.delete('/:id/time-off/:timeOffId', ah(async (req, res) => {
