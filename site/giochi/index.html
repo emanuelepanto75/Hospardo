@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Giochi</title>
+<link rel="icon" href="/icon.svg">
+<style>
+  :root { --navy: #0f2f3a; --teal: #0e7490; --teal-dark: #0b5d73; --soft: #e0f2f7; --text: #1f2937; --muted: #5b6472; --border: #e3e7ee; --bg: #f6f8fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); line-height: 1.55; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 0 20px; }
+  header { background: var(--navy); color: #fff; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; }
+  header a { color: #c5d7de; text-decoration: none; font-weight: 600; }
+  header a:hover { color: #fff; }
+  .logo { display: flex; align-items: center; gap: 10px; color: #fff !important; font-size: 18px; }
+  .logo img { width: 30px; height: 30px; }
+  main { padding: 40px 0 60px; }
+  h1 { font-size: 32px; margin: 0 0 6px; color: var(--navy); }
+  .lead { color: var(--muted); margin: 0 0 28px; }
+  .games { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+  .game { background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .game .cover { background: linear-gradient(150deg, #b3121f, #7a0a14); color: #fff; padding: 22px; font-size: 44px; line-height: 1; display: flex; gap: 14px; align-items: center; }
+  .game .cover span { font-size: 22px; font-weight: 800; }
+  .game .body { padding: 18px 20px 20px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .game h2 { margin: 0; font-size: 20px; }
+  .game p { margin: 0; color: var(--muted); font-size: 15px; }
+  .btn { display: inline-block; text-align: center; padding: 11px 18px; border-radius: 8px; font-weight: 700; text-decoration: none; background: var(--teal); color: #fff; margin-top: auto; }
+  .btn:hover { background: var(--teal-dark); }
+  .btn:focus-visible { outline: 3px solid var(--soft); outline-offset: 2px; }
+  ol { margin: 0; padding-left: 20px; color: var(--muted); font-size: 14px; }
+  footer { color: var(--muted); font-size: 14px; padding: 0 0 30px; }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="/"><img src="/icon.svg" alt=""><span data-clinic-name>Hospardo</span></a><a href="/">← Torna al sito</a></div></header>
+<main class="wrap">
+  <h1>Giochi</h1>
+  <p class="lead">Giochi da fare insieme, sul maxischermo e con il proprio telefono.</p>
+  <div class="games">
+    <article class="game">
+      <div class="cover"><span aria-hidden="true">🎄</span><span>Tombola di Natale</span></div>
+      <div class="body">
+        <h2>Tombola di Natale</h2>
+        <p>Il tabellone va proiettato sul maxischermo; ognuno gioca con la propria cartella sul telefono.</p>
+        <ol>
+          <li>Apri il tabellone sul computer collegato al proiettore.</li>
+          <li>I giocatori inquadrano il QR code e scrivono il loro nome.</li>
+          <li>Quando ci sono tutti, premi «Inizia la tombola».</li>
+        </ol>
+        <a class="btn" href="/giochi/tombola/tabellone.html">Apri il tabellone</a>
+      </div>
+    </article>
+  </div>
+</main>
+<footer class="wrap">© <span id="y"></span> <span data-clinic-name>Hospardo</span></footer>
+<script>
+  document.getElementById('y').textContent = new Date().getFullYear();
+  fetch('/api/public/info').then((r) => r.json()).then((i) => { if (i?.clinic?.name) document.querySelectorAll('[data-clinic-name]').forEach((e) => { e.textContent = i.clinic.name; }); }).catch(() => {});
+</script>
+</body>
+</html>
