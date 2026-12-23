@@ -35,6 +35,7 @@ input{min-height:52px;border-radius:12px;border:2px solid var(--line);background
 .now .ball.pop{animation:pop .5s}
 @keyframes pop{0%{transform:scale(.5)}70%{transform:scale(1.1)}100%{transform:scale(1)}}
 .nowtxt{flex:1}
+.nowemo img{height:36px;width:auto;display:inline-block;margin-left:2px}
 .nowemo{flex:none;font-family:'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:42px;line-height:1}
 .now b{display:block;font-size:14px;font-weight:600;opacity:.9}
 .now span{font-family:'Mountains of Christmas',Georgia,serif;font-size:24px;line-height:1.1;color:var(--gold)}
@@ -222,7 +223,7 @@ function renderCard(){
   $('count').textContent = `${per[0]+per[1]+per[2]} di 15 segnati`;
   const d = D, n = d[d.length-1];
   $('now').hidden = !n;
-  if(n){ $('nowN').textContent = n; $('nowS').textContent = T.SMORFIA[n]; $('nowE').textContent = T.SMORFIA_EMO[n] || '';
+  if(n){ $('nowN').textContent = n; $('nowS').textContent = T.SMORFIA[n]; if($('nowE').dataset.n !== String(n)){ $('nowE').dataset.n = n; $('nowE').innerHTML = T.emoHTML(n); }
     if(n !== lastN){ lastN = n; const b = $('nowN'); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
   $('sub').textContent = room.status === 'lobby' ? 'Sei dentro! Aspetta che inizi la tombola.' : room.status === 'over' ? 'Tombolata finita. Alla prossima avrai una nuova cartella.' : 'Si gioca!';
   $('state').textContent = room.status === 'lobby' ? 'Questa è la tua cartella. Quando partono i numeri, segnali col dito.' : room.lite ? 'Segui i numeri sul maxischermo e segnali qui col dito.' : `${d.length} numeri estratti`;

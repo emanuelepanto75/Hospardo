@@ -38,47 +38,88 @@ T.score = function(flat, drawnSet){
   return {per, tot, best, ok};
 };
 
-/* Christmas jingle, synthesised (public-domain tunes: Jingle Bells, We Wish You a Merry Christmas) */
-const N = {C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A3:220,G3:196,_:0};
-const JINGLE = 'E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4,_ 2';
-const WISH = 'D4 1,G4 1,G4 .5,A4 .5,G4 .5,F#4 .5,E4 1,C4 1,E4 1,A4 1,A4 .5,B4 .5,A4 .5,G4 .5,F#4 1,D4 1,D4 1,B4 1,B4 .5,C5 .5,B4 .5,A4 .5,G4 1,E4 1,D4 .5,D4 .5,E4 1,A4 1,F#4 1,G4 2,_ 2';
-N['F#4'] = 369.99;
-const parse = s => s.split(',').map(x => { const [n,d] = x.trim().split(' '); return [N[n]||0, +d]; });
-const SONGS = [parse(JINGLE), parse(WISH)];
-let ctx = null, musicTimer = null, master = null, songIdx = 0;
+/* Musica natalizia di sottofondo.
+   1) Se nella cartella della tombola sul server (TOMBOLA_DIR) c'è la sottocartella "musica" con i file
+      brano1.mp3, brano2.mp3, ... li suona in fila (e ricomincia dal primo).
+   2) Altrimenti suona da solo, con un suono di carillon, canti natalizi di pubblico dominio:
+      Jingle Bells, Astro del ciel (Silent Night), Deck the Halls, Joy to the World, We Wish You a Merry Christmas.
+   Mentre Turiddu parla la musica si abbassa (duck). */
+const N = {_:0};
+['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'].forEach((n, i) => { for(let o=2;o<=6;o++) N[n+o] = 440 * Math.pow(2, (i - 9) / 12 + (o - 4)); });
+const parse = s => s.split(',').map(x => { const [n,d] = x.trim().split(/\s+/); return [N[n]||0, +d]; });
+const SONGS = [
+  {beat: .27, notes: parse('E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,E4 1,D4 1,D4 1,E4 1,D4 2,G4 2,E4 1,E4 1,E4 2,E4 1,E4 1,E4 2,E4 1,G4 1,C4 1.5,D4 .5,E4 4,F4 1,F4 1,F4 1.5,F4 .5,F4 1,E4 1,E4 1,E4 .5,E4 .5,G4 1,G4 1,F4 1,D4 1,C4 4,_ 2')},
+  /* Astro del ciel / Silent Night */
+  {beat: .42, notes: parse('G4 1.5,A4 .5,G4 1,E4 3,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,B4 3,C5 2,C5 1,G4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,A4 2,A4 1,C5 1.5,B4 .5,A4 1,G4 1.5,A4 .5,G4 1,E4 3,D5 2,D5 1,F5 1.5,D5 .5,B4 1,C5 3,E5 3,C5 1,G4 1,E4 1,G4 1.5,F4 .5,D4 1,C4 5,_ 2')},
+  /* Deck the Halls */
+  {beat: .3, notes: parse('G4 1.5,F4 .5,E4 1,D4 1,C4 1,D4 1,E4 1,C4 1,D4 .5,E4 .5,F4 .5,D4 .5,E4 1.5,D4 .5,C4 1,B3 1,C4 2,G4 1.5,F4 .5,E4 1,D4 1,C4 1,D4 1,E4 1,C4 1,D4 .5,E4 .5,F4 .5,D4 .5,E4 1.5,D4 .5,C4 1,B3 1,C4 2,D4 1.5,E4 .5,F4 1,D4 1,E4 1.5,F4 .5,G4 1,D4 1,E4 .5,F#4 .5,G4 1,A4 .5,B4 .5,C5 1,B4 1,A4 1,G4 2,G4 1.5,F4 .5,E4 1,D4 1,C4 1,D4 1,E4 1,C4 1,A4 .5,A4 .5,A4 .5,A4 .5,G4 1.5,F4 .5,E4 1,D4 1,C4 2,_ 2')},
+  /* Joy to the World */
+  {beat: .3, notes: parse('C5 2,B4 1.5,A4 .5,G4 3,F4 1,E4 2,D4 2,C4 3,G4 1,A4 3,A4 1,B4 3,B4 1,C5 3,C5 1,C5 1,B4 1,A4 1,G4 1,G4 1.5,F4 .5,E4 1,C5 1,C5 1,B4 1,A4 1,G4 1,G4 1.5,F4 .5,E4 1,E4 1,E4 1,E4 1,E4 1,E4 .5,F4 .5,G4 3,F4 .5,E4 .5,D4 1,D4 1,D4 1,D4 .5,E4 .5,F4 3,E4 .5,D4 .5,C4 1,C5 2,A4 1,G4 1.5,F4 .5,E4 1,F4 1,E4 2,D4 2,C4 4,_ 2')},
+  /* We Wish You a Merry Christmas */
+  {beat: .27, notes: parse('D4 1,G4 1,G4 .5,A4 .5,G4 .5,F#4 .5,E4 1,C4 1,E4 1,A4 1,A4 .5,B4 .5,A4 .5,G4 .5,F#4 1,D4 1,D4 1,B4 1,B4 .5,C5 .5,B4 .5,A4 .5,G4 1,E4 1,D4 .5,D4 .5,E4 1,A4 1,F#4 1,G4 2,_ 2')},
+];
+let ctx = null, musicTimer = null, master = null, songIdx = 0, level = 0.5, audio = null, mp3 = null, mp3Idx = 1;
+/* carillon: due sinusoidi con un po' di eco */
 function bell(t, f, d){
   if(!f) return;
-  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain();
-  o.type = 'triangle'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f*2;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t+0.01); g.gain.exponentialRampToValueAtTime(0.0001, t+Math.max(0.25, d*1.6));
-  o.connect(g); o2.connect(g); g.connect(master);
-  o.start(t); o2.start(t); o.stop(t+d*1.7+0.1); o2.stop(t+d*1.7+0.1);
+  const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+  o.type = 'sine'; o.frequency.value = f; o2.type = 'sine'; o2.frequency.value = f*3; g2.gain.value = 0.12;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t+0.008); g.gain.exponentialRampToValueAtTime(0.0001, t+Math.max(0.6, d*2.2));
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+  if(master.echo) g.connect(master.echo);
+  o.start(t); o2.start(t); o.stop(t+d*2.3+0.7); o2.stop(t+d*2.3+0.7);
 }
 function bass(t, f, d){
   if(!f) return;
   const o = ctx.createOscillator(), g = ctx.createGain();
   o.type = 'sine'; o.frequency.value = f/2;
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t+0.02); g.gain.exponentialRampToValueAtTime(0.0001, t+d);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t+0.03); g.gain.exponentialRampToValueAtTime(0.0001, t+d);
   o.connect(g); g.connect(master); o.start(t); o.stop(t+d+0.05);
 }
 function playSong(){
-  const song = SONGS[songIdx++ % SONGS.length], beat = 0.27;
+  const song = SONGS[songIdx++ % SONGS.length], beat = song.beat;
   let t = ctx.currentTime + 0.1, i = 0;
-  for(const [f,d] of song){ bell(t, f, d*beat); if(i++ % 4 === 0 && f) bass(t, f, d*beat*2); t += d*beat; }
-  musicTimer = setTimeout(() => { if(musicTimer) playSong(); }, (t - ctx.currentTime) * 1000);
+  for(const [f,d] of song.notes){ bell(t, f, d*beat); if(i++ % 4 === 0 && f) bass(t, f, d*beat*2); t += d*beat; }
+  musicTimer = setTimeout(() => { if(musicTimer) playSong(); }, (t - ctx.currentTime + 1) * 1000);
+}
+function startSynth(){
+  ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+  if(ctx.state === 'suspended') ctx.resume();
+  master = ctx.createGain(); master.gain.value = level; master.connect(ctx.destination);
+  const echo = ctx.createDelay(); echo.delayTime.value = 0.28; const fb = ctx.createGain(); fb.gain.value = 0.25;
+  echo.connect(fb); fb.connect(echo); echo.connect(master); master.echo = echo;
+  musicTimer = 1; playSong();
+}
+/* brani mp3 dalla cartella musica/: brano1.mp3, brano2.mp3, ... */
+function playMp3(first){
+  audio = new Audio('musica/brano' + mp3Idx + '.mp3');
+  audio.volume = Math.min(1, level * 1.4);
+  audio.onended = () => { mp3Idx++; if(T.music.playing) playMp3(false); };
+  audio.onerror = () => {
+    if(!T.music.playing) return;
+    if(mp3Idx > 1){ mp3Idx = 1; playMp3(false); return; } /* finiti i brani: si ricomincia */
+    mp3 = false; audio = null; startSynth();                 /* nessun brano: carillon */
+  };
+  audio.oncanplay = () => { mp3 = true; };
+  audio.play().catch(() => {});
 }
 T.music = {
   playing: false,
+  /* volume: 'lobby' più alto, 'game' sottofondo durante l'estrazione */
+  level(kind){ level = kind === 'game' ? 0.22 : 0.5; this.duck(false); },
   start(){ try{
     if(this.playing) return;
-    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
-    if(ctx.state === 'suspended') ctx.resume();
-    master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination);
-    this.playing = true; musicTimer = 1; playSong();
+    this.playing = true;
+    if(mp3 === false) startSynth(); else playMp3(true);
   }catch(e){} },
-  duck(on){ try{ if(master) master.gain.setTargetAtTime(on ? 0.12 : 0.5, ctx.currentTime, 0.2); }catch(e){} },
+  duck(on){ try{
+    const v = on ? level * 0.25 : level;
+    if(audio) audio.volume = Math.min(1, v * 1.4);
+    if(master) master.gain.setTargetAtTime(v, ctx.currentTime, 0.2);
+  }catch(e){} },
   stop(){ try{
     this.playing = false; clearTimeout(musicTimer); musicTimer = null;
+    if(audio){ audio.onended = audio.onerror = null; audio.pause(); audio = null; }
     if(master){ const m = master; m.gain.setTargetAtTime(0, ctx.currentTime, 0.15); setTimeout(() => m.disconnect(), 800); master = null; }
   }catch(e){} }
 };
@@ -152,4 +193,18 @@ Tombola.art = Object.assign(Tombola.art || {}, {
 Tombola.SMORFIA = ['','L\'Italia','La bambina','La gatta','Il maiale','La mano','Quella che guarda a terra','Il vasetto','La Madonna','La figliolanza','I fagioli','I topolini','I soldati','Sant\'Antonio','L\'ubriaco','Il ragazzo','Il culo','La disgrazia','Il sangue','La risata','La festa','La donna nuda','Il pazzo','Lo scemo','Le guardie','Natale','Nannina','Il vaso da notte','Le tette','Il padre dei bambini','Le palle del tenente','Il padrone di casa','Il capitone','Gli anni di Cristo','La testa','L\'uccellino','Le nacchere','Il monaco','Le botte','La corda al collo','La noia','Il coltello','Il caffè','La donna al balcone','Le prigioni','Il vino buono','I soldi','Il morto','Il morto che parla','Il pezzo di carne','Il pane','Il giardino','La mamma','Il vecchio','Il cappello','La musica','La caduta','Il gobbo','Il pacchetto','I peli','Si lamenta','Il cacciatore','Il morto ammazzato','La sposa','La marsina','Il pianto','Le due zitelle','Il totano nella chitarra','La zuppa cotta','Sottosopra','Il palazzo','L\'uomo di merda','La meraviglia','L\'ospedale','La grotta','Pulcinella','La fontana','I diavoli','La bella ragazza','Il ladro','La bocca','I fiori','La tavola imbandita','Il maltempo','La chiesa','Le anime del purgatorio','La bottega','I pidocchi','I caciocavalli','La vecchia','La paura'];
 
 /* Un'immagine (emoji a colori) per ogni significato della smorfia */
-Tombola.SMORFIA_EMO = ['','🇮🇹','👧','🐈','🐷','✋','😏👇','🏺','🙏','👨‍👩‍👧‍👦','🫘','🐭','💂','😇','🥴🍷','👦','🍑','💥🙀','🩸','😂','🎉','🫣👩','🤪','🤡','👮','🎄','👩','🚽💩','🍈🍈','👨‍👧','🎖️⚽⚽','🏠','🐟','✝️','🗿','🐦','🪇','📿','🥊💥','🪢😵','🥱💤','🔪','☕','👩‍🦰🪟','⛓️','🍷','💰','💀','💀💬','🥩','🍞','🌷','👩‍👧','👴','🎩','🎵','🍌🤕','🍀','🎁','🦍','😩🗯️','🏹','💀🔪','👰','🤵','😭','👵🐈👵','🦑🎸','🍲','🙃','🏢','💩🧍‍♂️','😮','🏥','🦇','🎭','⛲','😈','💃','🦹💰','👄','💐','🍽️','⛈️','⛪','🔥👻','🏪','🐜😖','🧀','👵','😱'];
+Tombola.SMORFIA_EMO = ['','🇮🇹','👧','🐈','🐷','✋','😏👇','🏺','🙏','👨‍👩‍👧‍👦','🫘','🐭','💂','😇','🥴🍷','👦','🍑','💥🙀','🩸','😂','🎉','🫣👩','🤪','🤡','👮','🎄','👩','🚽💩','🍈🍈','👨‍👧','🎖️⚽⚽','🏠','🐟','✝️','🗣️','🐦','🪇🎶','📿','🥊💥','🪢😵','🥱💤','🔪','☕','👩‍🦰🪟','⛓️','🍷','💰','💀','💀💬','🥩','🍞','🌷','👩‍👧','👴','🎩','🎵','🍌🤕','🐪🍀','🎁','🦍','😩🗯️','🏹','💀🔪','👰','🤵','😭','👵🐈👵','🦑🎸','🍲','🙃','🏢','💩🧍‍♂️','😮','🏥','⛰️🦇','🎭','⛲','😈','💃','🦹💰','👄','💐','🍽️','⛈️','⛪','🔥👻','🏪','🐜😖','🧀','👵','😱'];
+
+/* Le stesse immagini come file (Twemoji, CC-BY 4.0, cartella smorfia/): uguali su Windows, iPhone e Android,
+   anche dove il sistema non sa disegnare un'emoji (es. le bandiere su Windows) */
+Tombola.emoHTML = function(n){
+  const e = Tombola.SMORFIA_EMO[n] || '';
+  if(!e) return '';
+  if(!(window.Intl && Intl.Segmenter)) return Tombola.esc ? Tombola.esc(e) : e; /* browser vecchio: l'emoji del sistema */
+  const seg = [...new Intl.Segmenter('it', {granularity: 'grapheme'}).segment(e)].map(x => x.segment);
+  return seg.map(g => {
+    let cps = [...g].map(c => c.codePointAt(0).toString(16));
+    if(!cps.includes('200d')) cps = cps.filter(c => c !== 'fe0f');
+    return `<img src="smorfia/${cps.join('-')}.svg" alt="${g}" draggable="false">`;
+  }).join('');
+};

@@ -1,5 +1,16 @@
 [
   {
+    "version": "1.20.0",
+    "date": "2026-12-23",
+    "title": "Tombola: musica, vincite e smorfia",
+    "items": [
+      "Musica natalizia di sottofondo anche durante l'estrazione, più bassa, e si abbassa ancora quando Turiddu parla; tasto «Musica» anche nella schermata di gioco",
+      "Più canti natalizi con suono di carillon (Jingle Bells, Astro del ciel, Deck the Halls, Joy to the World, We Wish You a Merry Christmas); in alternativa si possono usare propri file mp3 (cartella musica)",
+      "Quando qualcuno vince Turiddu annuncia solo il vincitore, senza ripetere il numero",
+      "Smorfia: immagini uguali su tutti i computer e telefoni (prima su Windows alcune non comparivano o erano sostituite da lettere, es. la bandiera del numero 1); corrette le immagini di 34, 36, 57 e 74"
+    ]
+  },
+  {
     "version": "1.19.0",
     "date": "2026-12-17",
     "title": "Medici, eccezioni e ferie più ordinati",

@@ -73,6 +73,10 @@ body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;bac
 .emo{position:absolute;right:-8%;bottom:-6%;width:42%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#f6eee9);box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 0 0 5px var(--gold);display:grid;place-items:center;font-family:'Noto Color Emoji','Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:clamp(34px,8vh,96px);line-height:1;letter-spacing:-.1em;opacity:0;transform:scale(.3) rotate(-25deg);transition:opacity .3s,transform .5s cubic-bezier(.3,1.6,.5,1)}
 .emo.show{opacity:1;transform:none}
 .emo.long{font-size:clamp(26px,5.5vh,66px)}
+.emo{display:flex;align-items:center;justify-content:center;gap:2%}
+.emo img{width:56%;height:auto;display:block}
+.emo[data-k="2"] img{width:36%}
+.emo[data-k="3"] img{width:25%}
 .ball.pop{animation:pop .5s ease-out}
 @keyframes pop{0%{transform:scale(.6) rotate(-20deg);opacity:.2}70%{transform:scale(1.06)}100%{transform:scale(1)}}
 .smorfia{text-align:center;font-size:clamp(24px,3vw,40px);color:var(--gold);min-height:1.3em;margin:0;line-height:1.1}
@@ -216,6 +220,7 @@ body:not(.playing) .gamelogo{display:none}
         <label>Voce di Turiddu <select id="voiceSel" aria-label="Voce di Turiddu"></select></label>
         <button class="btn" id="voiceTest">Prova voce</button>
         <button class="btn on" id="smoBtn">Smorfia</button>
+        <button class="btn" id="musicBtn2">Musica</button>
         <button class="btn on" id="sicBtn">Parla siciliano</button>
       </div>
     </div>
@@ -449,7 +454,7 @@ function startSolo(fresh){
   if(!fresh && st && st.room && st.room.status !== 'lobby'){ room = st.room; live = st.live || {drawn: [], winners: {}, last: null}; }
   else { room = {status: 'playing', round: 1, solo: true, prizeCfg: {...local.prizeCfg}, winners: {}, inGame: []}; live = {drawn: [], winners: {}, last: null}; }
   players = {}; persistSolo(); saveLocal();
-  try{ T.music.stop(); }catch(e){}
+  try{ T.music.level('game'); if(local.music) T.music.start(); }catch(e){}
   $('soloExit').hidden = false;
   renderAll();
   host('Modalità solo estrattore: io estraggo, voi segnate sulle cartelle di carta. Siete tutti pronti?', true);
@@ -551,7 +556,8 @@ $('chips').addEventListener('click', e => {
 $('pnBtn').addEventListener('click', () => { local.phoneNums = local.phoneNums === 'off' ? 'on' : 'off'; saveLocal(); renderLobby(); });
 $('musicBtn').addEventListener('click', () => { T.music.playing ? T.music.stop() : T.music.start(); local.music = T.music.playing; saveLocal(); renderLobby(); });
 $('start').addEventListener('click', () => {
-  T.music.stop();
+  /* la musica continua sotto, più bassa */
+  T.music.level('game'); if(local.music) T.music.start();
   const n = current().length;
   const lite = decideLite(n);
   live = {drawn: [], winners: {}, last: null}; liveRef.set(live).catch(e => toast(netError(e, 'avvio')));
@@ -561,7 +567,7 @@ $('start').addEventListener('click', () => {
   host(intro, true, intro + ' ' + (local.sic ? SIC.start(n) : `Si comincia! Giocano ${n} cartelle. Buona fortuna a tutti!`));
 });
 /* music needs one click on the page before it can start */
-document.addEventListener('pointerdown', () => { if(local.music && room && room.status === 'lobby' && !T.music.playing){ T.music.start(); renderLobby(); } }, {once: true});
+document.addEventListener('pointerdown', () => { if(local.music && (room || solo) && !T.music.playing){ T.music.level(room && room.status === 'lobby' ? 'lobby' : 'game'); T.music.start(); renderAll(); } }, {once: true});
 
 /* ---------- game ---------- */
 function buildBoard(){
@@ -578,7 +584,7 @@ function renderGame(){
   for(let n=1;n<=90;n++) $('c'+n).className = 'cell' + (set.has(n) ? ' out' : '') + (n === last && justDrawn ? ' now' : '');
   if(last){ $('ball').classList.remove('idle'); $('num').textContent = last; $('smo').textContent = local.smorfia ? T.SMORFIA[last] : '';
     const em = local.smorfia ? (T.SMORFIA_EMO[last] || '') : '', e = $('emo');
-    if(e.dataset.n !== String(last) || e.dataset.on !== String(!!em)){ e.dataset.n = last; e.dataset.on = !!em; e.classList.remove('show'); e.textContent = em; e.classList.toggle('long', [...em].length > 2); if(em) setTimeout(() => e.classList.add('show'), 120); } }
+    if(e.dataset.n !== String(last) || e.dataset.on !== String(!!em)){ e.dataset.n = last; e.dataset.on = !!em; e.classList.remove('show'); e.innerHTML = em ? T.emoHTML(last) : ''; e.dataset.k = e.querySelectorAll('img').length; e.classList.toggle('long', [...em].length > 2); if(em) setTimeout(() => e.classList.add('show'), 120); } }
   else { $('ball').classList.add('idle'); $('num').textContent = 'Premi “Estrai”'; $('smo').textContent = ''; $('emo').classList.remove('show'); $('emo').dataset.n = ''; }
   $('last').innerHTML = d.slice(-6).reverse().map(n => `<span>${n}</span>`).join('');
   $('stat').textContent = `${d.length} numeri estratti · ${90 - d.length} rimasti`;
@@ -594,6 +600,7 @@ function renderGame(){
   $('players').textContent = solo ? 'Modalità solo estrattore' : `${current().length} cartelle in gioco` + (room.lite ? ' · numeri solo sul maxischermo' : '');
   $('voiceBtn').classList.toggle('on', local.voice); $('voiceBtn').textContent = local.voice ? 'Voce attiva' : 'Voce spenta';
   $('smoBtn').classList.toggle('on', local.smorfia);
+  $('musicBtn2').classList.toggle('on', T.music.playing); $('musicBtn2').textContent = T.music.playing ? 'Musica attiva' : 'Musica spenta';
   $('sicBtn').classList.toggle('on', local.sic);
   $('every').value = String(local.every);
 }
@@ -677,7 +684,8 @@ function showWin(prize, entries, n, all, total){
   $('winSub').textContent = (n ? `Con il numero ${n}. ` : '') + (label === 'Tombola di consolazione' ? 'Tombola di consolazione: ultimo premio, fine partita!' : (prize === 'Tombola' ? `Tombola ${total} di ${+c.Tombola || 0}${c.cons ? ' (poi la consolazione)' : ''}` : `${prize} ${total} di ${mx}` + (left > 0 ? ` · ne restano ${left}` : ' · categoria chiusa')) + (room.status === 'over' ? ' · fine partita!' : '')) + also;
   $('winGo').textContent = room.status === 'over' ? 'Chiudi' : 'Continua';
   $('winOv').classList.add('show');
-  let t = (n ? callText(n) + ' ' : '');
+  /* alla vincita Turiddu annuncia solo chi ha vinto (il numero è già sul tabellone) */
+  let t = '';
   if(local.sic && prize !== 'Tombola') t += SIC.win(who, prize, many);
   else if(prize === 'Tombola') t += `${label}! ${who} ${many ? 'hanno' : 'ha'} fatto tombola! Complimenti, ${many ? 'vi prendete' : 'ti prendi'} il premio!`;
   else t += `Fermi tutti! ${who} ${many ? 'hanno' : 'ha'} fatto ${prize}! È il ${ord} ${prize.toLowerCase()} su ${mx}. Complimenti, ${many ? 'vi prendete' : 'ti prendi'} il premio!` + (left <= 0 ? ` ${prize} finiti!` : '');
@@ -814,6 +822,7 @@ fillVoices();
 $('voiceSel').addEventListener('change', e => { T.setVoice(e.target.value); local.voiceName = e.target.value; saveLocal(); host('Ciao! Io sono Turiddu, e questa è la mia nuova voce.', true); });
 $('voiceTest').addEventListener('click', () => host('Attenzione, arriva il 42! quattro e due. Il caffè! Chi me lo offre?', true));
 $('voiceBtn').addEventListener('click', () => { local.voice = !local.voice; if(!local.voice) try{ speechSynthesis.cancel(); }catch(e){} saveLocal(); renderGame(); });
+$('musicBtn2').addEventListener('click', () => { if(T.music.playing) T.music.stop(); else { T.music.level('game'); T.music.start(); } local.music = T.music.playing; saveLocal(); renderGame(); });
 $('smoBtn').addEventListener('click', () => { local.smorfia = !local.smorfia; saveLocal(); renderGame(); });
 $('sicBtn').addEventListener('click', () => { local.sic = !local.sic; saveLocal(); renderGame(); });
 $('winGo').addEventListener('click', () => $('winOv').classList.remove('show'));
@@ -825,7 +834,7 @@ $('newYes').addEventListener('click', () => {
   live = {drawn: [], winners: {}, last: null}; liveRef.set(live).catch(() => {});
   roomRef.update({status: 'lobby', round: (room.round || 1) + 1, drawn: [], winners: {}, lastWin: null, redo: [], last: null, inGame: null, lite: false});
   $('newOv').classList.remove('show'); $('winOv').classList.remove('show');
-  if(local.music){ T.music.start(); }
+  T.music.level('lobby'); if(local.music){ T.music.start(); }
 });
 const fsToggle = () => { try{ document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(()=>{}); }catch(e){} };
 $('fs1').addEventListener('click', fsToggle); $('fs2').addEventListener('click', fsToggle);
