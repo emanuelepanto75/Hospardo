@@ -1,0 +1,19 @@
+TOMBOLA DI NATALE – hospardo.it/giochi/tombola/
+
+Il gioco è nella cartella site/giochi/tombola e si aggiorna con l'agenda (git pull + docker compose up -d --build).
+Non usa più Firebase né Netlify: tabellone e telefoni si collegano al server Hospardo (indirizzi /api/tombola/...).
+
+  Tabellone (computer col proiettore):  https://hospardo.it/giochi/tombola/tabellone.html
+  Telefoni: inquadrano il QR code mostrato dal tabellone.
+
+Logo: metti logo.png nella cartella indicata da TOMBOLA_DIR nel file .env principale (es. TOMBOLA_DIR=C:/progetti/Tombola).
+Se non c'è, la tombola funziona lo stesso senza logo.
+
+Le partite in corso sono salvate nel volume Docker "tombola": se l'agenda si riavvia o si aggiorna
+durante la partita, tabellone e telefoni si ricollegano da soli e si riprende dal punto in cui si era.
+Le partite non usate da 3 giorni vengono cancellate da sole.
+
+Musica di sottofondo (facoltativa): crea nella stessa cartella di logo.png una sottocartella "musica"
+con i file brano1.mp3, brano2.mp3, brano3.mp3, ... (numerati senza buchi). Il tabellone li suona in fila
+e poi ricomincia. Se la cartella non c'è, suona da solo canti natalizi con un suono di carillon.
+La musica si abbassa da sola quando Turiddu parla; si spegne e riaccende col tasto "Musica".

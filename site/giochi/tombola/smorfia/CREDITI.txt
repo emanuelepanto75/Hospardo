@@ -1,0 +1,4 @@
+Immagini della smorfia: Twemoji (https://github.com/jdecked/twemoji), versione 15.1.0
+Copyright 2019 Twitter, Inc and other contributors; 2024 jdecked and contributors.
+Licenza: CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+Salvate qui così compaiono uguali su qualunque computer e telefono.

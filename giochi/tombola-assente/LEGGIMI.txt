@@ -1,0 +1,1 @@
+Cartella vuota usata quando TOMBOLA_DIR non è impostata: la tombola funziona lo stesso, senza logo.
