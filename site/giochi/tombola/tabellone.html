@@ -610,15 +610,16 @@ function renderAll(){
   if(room.status === 'lobby'){ show('sLobby'); renderLobby(); }
   else { show('sGame'); renderGame(); }
 }
-function callText(n){
+/* short: chiama il numero una volta sola (senza «uno e sei»), usato prima di annunciare una vincita */
+function callText(n, short){
   if(local.sic){
     let t = `${SIC.intro[T.rndInt(SIC.intro.length)]} ${n}!`;
-    if(n >= 10) t += ` ${SIC.units[Math.floor(n/10)]} e ${SIC.units[n%10]}.`;
+    if(n >= 10 && !short) t += ` ${SIC.units[Math.floor(n/10)]} e ${SIC.units[n%10]}.`;
     if(local.smorfia) t += ' ' + (SIC.joke[n] || T.SMORFIA[n] + '.');
     return t;
   }
   let t = `${IT.intro[T.rndInt(IT.intro.length)]} ${n}!`;
-  if(n >= 10) t += ` ${UNITS[Math.floor(n/10)]} e ${UNITS[n%10]}.`;
+  if(n >= 10 && !short) t += ` ${UNITS[Math.floor(n/10)]} e ${UNITS[n%10]}.`;
   if(local.smorfia) t += ' ' + (IT.joke[n] || T.SMORFIA[n] + '.');
   return t;
 }
@@ -668,12 +669,13 @@ async function draw(){
   if(fresh.length){
     stopAuto();
     const top = fresh[fresh.length-1], entries = winners[top].filter(x => x.at === drawn.length);
-    if(dice) await showDice(dice);
-    showWin(top, entries, n, fresh, winners[top].length);
+    /* con il dado il numero si chiama prima del lancio; poi la vincita senza ripeterlo */
+    if(dice) await showDice(dice, callText(n, true));
+    showWin(top, entries, n, fresh, winners[top].length, !!dice);
   } else speakNumber(n);
   if(drawn.length >= 90) stopAuto();
 }
-function showWin(prize, entries, n, all, total){
+function showWin(prize, entries, n, all, total, called){
   const c = pcfg(), names = entries.map(x => x.name), who = names.join(' e '), many = names.length > 1;
   const firstIdx = total - entries.length, label = labelFor(prize, firstIdx, c), mx = maxFor(prize, c);
   $('winP').textContent = label + '!';
@@ -684,8 +686,8 @@ function showWin(prize, entries, n, all, total){
   $('winSub').textContent = (n ? `Con il numero ${n}. ` : '') + (label === 'Tombola di consolazione' ? 'Tombola di consolazione: ultimo premio, fine partita!' : (prize === 'Tombola' ? `Tombola ${total} di ${+c.Tombola || 0}${c.cons ? ' (poi la consolazione)' : ''}` : `${prize} ${total} di ${mx}` + (left > 0 ? ` · ne restano ${left}` : ' · categoria chiusa')) + (room.status === 'over' ? ' · fine partita!' : '')) + also;
   $('winGo').textContent = room.status === 'over' ? 'Chiudi' : 'Continua';
   $('winOv').classList.add('show');
-  /* alla vincita Turiddu annuncia solo chi ha vinto (il numero è già sul tabellone) */
-  let t = '';
+  /* prima chiama il numero (una volta, con la smorfia), poi annuncia la vincita senza ripeterlo */
+  let t = n && !called ? callText(n, true) + ' ' : '';
   if(local.sic && prize !== 'Tombola') t += SIC.win(who, prize, many);
   else if(prize === 'Tombola') t += `${label}! ${who} ${many ? 'hanno' : 'ha'} fatto tombola! Complimenti, ${many ? 'vi prendete' : 'ti prendi'} il premio!`;
   else t += `Fermi tutti! ${who} ${many ? 'hanno' : 'ha'} fatto ${prize}! È il ${ord} ${prize.toLowerCase()} su ${mx}. Complimenti, ${many ? 'vi prendete' : 'ti prendi'} il premio!` + (left <= 0 ? ` ${prize} finiti!` : '');
@@ -705,12 +707,12 @@ function rollDice(cands, k){
   return {winners: winners.map(w => ({uid: w.uid, name: w.name})), rounds};
 }
 const FACES = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
-function showDice(d){
+function showDice(d, pre){
   return new Promise(resolve => {
     $('diceT').textContent = `Vincita simultanea: ${d.cat}`;
     $('diceSub').textContent = `${d.rounds[0].length} cartelle per ${d.rem} ${d.rem > 1 ? 'premi' : 'premio'}: decide il dado, vince il numero più alto.`;
     $('diceOk').disabled = true; $('diceOv').classList.add('show');
-    host('Vincita simultanea! Decide il dado: vince il numero più alto.', true);
+    host((pre ? pre + ' ' : '') + 'Vincita simultanea! Decide il dado: vince il numero più alto.', true);
     const winIds = new Set(d.winners.map(w => w.uid)); let r = 0;
     (function round(){
       const rolls = d.rounds[r];

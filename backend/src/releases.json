@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.20.1",
+    "date": "2026-12-23",
+    "title": "Tombola: chiamata del numero vincente",
+    "items": [
+      "Quando un numero fa vincere qualcuno Turiddu prima lo chiama (una volta sola, con la smorfia) e poi annuncia la vincita senza ripeterlo",
+      "Con la vincita simultanea il numero si chiama prima del lancio del dado"
+    ]
+  },
+  {
     "version": "1.20.0",
     "date": "2026-12-23",
     "title": "Tombola: musica, vincite e smorfia",
